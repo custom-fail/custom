@@ -32,6 +32,10 @@ pub mod utils;
 async fn main() {
     dotenv().ok();
 
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .expect("Failed to install rustls crypto provider");
+
     tracing_init::init();
     info!("starting app");
 

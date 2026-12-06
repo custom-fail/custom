@@ -26,9 +26,8 @@ pub async fn on_event(
             self::restore::bans::run(event, &context.mongodb).await.ok();
         }
         Event::MessageCreate(event) => {
-            let message = event.as_ref().0.to_owned();
-            self::automod::run(message.to_owned(), discord_http, context.to_owned(), TriggerEvent::MessageCreate).await.ok();
-            self::top::run(message, context).await.ok();
+            self::automod::run(event.message.to_owned(), discord_http, context.to_owned(), TriggerEvent::MessageCreate).await.ok();
+            self::top::run(event.message, context).await.ok();
         }
         Event::MessageUpdate(event) => {
             self::automod::run(event.0, discord_http, context, TriggerEvent::MessageCreate).await.ok();
