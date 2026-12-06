@@ -40,6 +40,7 @@ pub(self) fn default_option() -> CommandOption {
         choices: None,
         description: "".to_string(),
         description_localizations: None,
+        file_types: None,
         kind: CommandOptionType::SubCommand,
         max_length: None,
         max_value: None,
