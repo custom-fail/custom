@@ -23,7 +23,11 @@ impl ModalBuilder {
         }
     }
 
-    pub fn add_custom_component(&self, label_text: impl Into<String>, text_input: TextInput) -> Self {
+    pub fn add_custom_component(
+        &self,
+        label_text: impl Into<String>,
+        text_input: TextInput,
+    ) -> Self {
         let label = Label {
             component: Box::new(Component::TextInput(text_input)),
             description: None,
@@ -40,42 +44,51 @@ impl ModalBuilder {
 
     pub fn add_repetitive_component(&self, input_type: RepetitiveTextInput) -> Self {
         match input_type {
-            RepetitiveTextInput::Reason => self.add_custom_component("Reason", TextInput {
-                id: None,
-                custom_id: "reason".to_string(),
-                #[allow(deprecated)]
-                label: None,
-                max_length: Some(512),
-                min_length: None,
-                placeholder: None,
-                required: Some(false),
-                style: TextInputStyle::Paragraph,
-                value: None,
-            }),
-            RepetitiveTextInput::Duration(required) => self.add_custom_component("Duration", TextInput {
-                id: None,
-                custom_id: "duration".to_string(),
-                #[allow(deprecated)]
-                label: None,
-                max_length: Some(21),
-                min_length: None,
-                placeholder: None,
-                required: Some(required),
-                style: TextInputStyle::Short,
-                value: None,
-            }),
-            RepetitiveTextInput::Member => self.add_custom_component("Member ID", TextInput {
-                id: None,
-                custom_id: "member".to_string(),
-                #[allow(deprecated)]
-                label: None,
-                max_length: Some(21),
-                min_length: None,
-                placeholder: None,
-                required: Some(true),
-                style: TextInputStyle::Short,
-                value: None,
-            }),
+            RepetitiveTextInput::Reason => self.add_custom_component(
+                "Reason",
+                TextInput {
+                    id: None,
+                    custom_id: "reason".to_string(),
+                    #[allow(deprecated)]
+                    label: None,
+                    max_length: Some(512),
+                    min_length: None,
+                    placeholder: None,
+                    required: Some(false),
+                    style: TextInputStyle::Paragraph,
+                    value: None,
+                },
+            ),
+            RepetitiveTextInput::Duration(required) => self.add_custom_component(
+                "Duration",
+                TextInput {
+                    id: None,
+                    custom_id: "duration".to_string(),
+                    #[allow(deprecated)]
+                    label: None,
+                    max_length: Some(21),
+                    min_length: None,
+                    placeholder: None,
+                    required: Some(required),
+                    style: TextInputStyle::Short,
+                    value: None,
+                },
+            ),
+            RepetitiveTextInput::Member => self.add_custom_component(
+                "Member ID",
+                TextInput {
+                    id: None,
+                    custom_id: "member".to_string(),
+                    #[allow(deprecated)]
+                    label: None,
+                    max_length: Some(21),
+                    min_length: None,
+                    placeholder: None,
+                    required: Some(true),
+                    style: TextInputStyle::Short,
+                    value: None,
+                },
+            ),
         }
     }
 
