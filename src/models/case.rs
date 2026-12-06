@@ -155,6 +155,7 @@ impl Case {
             color: None,
             description: Some(description),
             fields: vec![],
+            flags: None,
             footer: Some(footer),
             image: None,
             kind: "".to_string(),

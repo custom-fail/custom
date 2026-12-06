@@ -38,6 +38,7 @@ async fn send_direct_message(
             color: None,
             description: Some(reason),
             fields: vec![],
+            flags: None,
             footer: None,
             image: None,
             kind: "".to_string(),
@@ -87,6 +88,7 @@ async fn send_logs(
             message.id, message.channel_id, reason
         )),
         fields: vec![],
+        flags: None,
         footer: None,
         image: None,
         kind: "".to_string(),

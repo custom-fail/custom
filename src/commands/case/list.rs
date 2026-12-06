@@ -166,6 +166,7 @@ pub async fn run(
         color: None,
         description: None,
         fields,
+        flags: None,
         footer: Some(EmbedFooter {
             icon_url: None,
             proxy_icon_url: None,

@@ -49,6 +49,7 @@ impl EmbedBuilder {
             color: None,
             description: self.description.to_owned(),
             fields: self.fields.to_owned(),
+            flags: None,
             footer: None,
             image: None,
             kind: "".to_string(),
