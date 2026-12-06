@@ -1,5 +1,5 @@
 use twilight_model::channel::message::Component;
-use twilight_model::channel::message::component::{ActionRow, TextInput, TextInputStyle};
+use twilight_model::channel::message::component::{Label, TextInput, TextInputStyle};
 use twilight_model::http::interaction::InteractionResponseData;
 
 pub enum RepetitiveTextInput {
@@ -11,7 +11,7 @@ pub enum RepetitiveTextInput {
 pub struct ModalBuilder {
     custom_id: String,
     title: String,
-    inputs: Vec<TextInput>,
+    components: Vec<Component>,
 }
 
 impl ModalBuilder {
@@ -19,24 +19,32 @@ impl ModalBuilder {
         Self {
             custom_id,
             title,
-            inputs: vec![],
+            components: vec![],
         }
     }
 
-    pub fn add_custom_component(&self, text_input: TextInput) -> Self {
+    pub fn add_custom_component(&self, label_text: impl Into<String>, text_input: TextInput) -> Self {
+        let label = Label {
+            component: Box::new(Component::TextInput(text_input)),
+            description: None,
+            id: None,
+            label: label_text.into(),
+        };
+
         Self {
             custom_id: self.custom_id.clone(),
             title: self.title.clone(),
-            inputs: vec![self.inputs.clone(), vec![text_input]].concat(),
+            components: vec![self.components.clone(), vec![Component::Label(label)]].concat(),
         }
     }
 
     pub fn add_repetitive_component(&self, input_type: RepetitiveTextInput) -> Self {
         match input_type {
-            RepetitiveTextInput::Reason => self.add_custom_component(TextInput {
+            RepetitiveTextInput::Reason => self.add_custom_component("Reason", TextInput {
                 id: None,
                 custom_id: "reason".to_string(),
-                label: Some("Reason".to_string()),
+                #[allow(deprecated)]
+                label: None,
                 max_length: Some(512),
                 min_length: None,
                 placeholder: None,
@@ -44,10 +52,11 @@ impl ModalBuilder {
                 style: TextInputStyle::Paragraph,
                 value: None,
             }),
-            RepetitiveTextInput::Duration(required) => self.add_custom_component(TextInput {
+            RepetitiveTextInput::Duration(required) => self.add_custom_component("Duration", TextInput {
                 id: None,
                 custom_id: "duration".to_string(),
-                label: Some("Duration".to_string()),
+                #[allow(deprecated)]
+                label: None,
                 max_length: Some(21),
                 min_length: None,
                 placeholder: None,
@@ -55,10 +64,11 @@ impl ModalBuilder {
                 style: TextInputStyle::Short,
                 value: None,
             }),
-            RepetitiveTextInput::Member => self.add_custom_component(TextInput {
+            RepetitiveTextInput::Member => self.add_custom_component("Member ID", TextInput {
                 id: None,
                 custom_id: "member".to_string(),
-                label: Some("Member ID".to_string()),
+                #[allow(deprecated)]
+                label: None,
                 max_length: Some(21),
                 min_length: None,
                 placeholder: None,
@@ -69,27 +79,17 @@ impl ModalBuilder {
         }
     }
 
-    pub fn to_interaction_response_data(&self) -> InteractionResponseData {
+    pub fn to_interaction_response_data(self) -> InteractionResponseData {
         InteractionResponseData {
             allowed_mentions: None,
             attachments: None,
             choices: None,
-            components: Some(
-                self.inputs
-                    .iter()
-                    .map(|text_input| {
-                        Component::ActionRow(ActionRow {
-                            id: None,
-                            components: vec![Component::TextInput(text_input.clone())],
-                        })
-                    })
-                    .collect(),
-            ),
+            components: Some(self.components),
             content: None,
-            custom_id: Some(self.custom_id.clone()),
+            custom_id: Some(self.custom_id),
             embeds: None,
             flags: None,
-            title: Some(self.title.clone()),
+            title: Some(self.title),
             tts: None,
             poll: None,
         }
