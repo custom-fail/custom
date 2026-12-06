@@ -1,4 +1,10 @@
 use crate::context::Context;
+#[cfg(any(
+    feature = "tasks",
+    feature = "custom-clients",
+    feature = "api",
+    feature = "http-interactions"
+))]
 use crate::gateway::clients::{DiscordClients, LoadDiscordClients};
 use dotenv::dotenv;
 use std::sync::Arc;
@@ -67,6 +73,12 @@ async fn main() {
 
     let mut threads: Vec<JoinHandle<()>> = vec![];
 
+    #[cfg(any(
+        feature = "tasks",
+        feature = "custom-clients",
+        feature = "api",
+        feature = "http-interactions"
+    ))]
     let discord_clients = DiscordClients::load(&context.mongodb).await.unwrap();
 
     #[cfg(feature = "tasks")]

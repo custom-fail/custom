@@ -1,5 +1,4 @@
 mod activity;
-pub mod bitfield;
 mod cases;
 mod moderation;
 

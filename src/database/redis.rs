@@ -1,6 +1,6 @@
 use crate::database::mongodb::MongoDBConnection;
 use crate::models::config::GuildConfig;
-use crate::server::guild::commands::bitfield::get_enabled_bitfield;
+use crate::utils::command_bitfield::get_enabled_bitfield;
 use crate::utils::errors::Error;
 use futures_util::StreamExt;
 use redis::AsyncCommands;

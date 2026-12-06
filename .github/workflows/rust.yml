@@ -30,6 +30,9 @@ jobs:
       - name: Check
         run: cargo check --features all
 
+      - name: Check gateway-only build
+        run: cargo check --no-default-features --features gateway
+
   test:
     name: Rust
     runs-on: ubuntu-latest

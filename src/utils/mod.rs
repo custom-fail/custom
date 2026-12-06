@@ -1,4 +1,5 @@
 pub mod avatars;
+pub mod command_bitfield;
 pub mod config;
 pub mod constants;
 pub mod embeds;
