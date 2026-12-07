@@ -3,17 +3,18 @@ use twilight_http::Client;
 use warp::Filter;
 use warp::http::StatusCode;
 use crate::context::Context;
-use crate::{all_macro, response_type};
+use crate::response_type;
+#[cfg(feature = "api")]
 use crate::gateway::clients::DiscordClients;
 
 #[cfg(feature = "http-interactions")]
 mod interactions;
 
-all_macro!(
-    cfg(feature = "api");
-    mod login;
-    mod guilds;
-);
+#[cfg(feature = "api")]
+mod login;
+
+#[cfg(feature = "api")]
+mod guilds;
 
 #[cfg(feature = "api")]
 mod users {
@@ -23,7 +24,7 @@ mod users {
 pub fn get_all_routes(
     context: Arc<Context>,
     discord_http: Arc<Client>,
-    discord_clients: DiscordClients,
+    #[cfg(feature = "api")] discord_clients: DiscordClients,
     #[cfg(feature = "http-interactions")] public_key: ed25519_dalek::VerifyingKey
 ) -> response_type!() {
     let filter = warp::path::end().map(|| {
@@ -43,8 +44,6 @@ pub fn get_all_routes(
         )
     };
 
-    let tracing = warp::trace::request();
-
     #[cfg(feature = "api")]
     let filter = filter
         .or(login::login(authenticator.to_owned(), sessions.to_owned()))
@@ -57,7 +56,7 @@ pub fn get_all_routes(
             sessions.to_owned()
         ))
         .or(guilds::list(context, authenticator, sessions))
-        .with(tracing);
+        .with(warp::trace::request());
 
     filter
 }

@@ -94,7 +94,7 @@ pub fn get_enabled_bitfield(config: &GuildConfig) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::get_enabled_bitfield;
+    use crate::server::guild::commands::bitfield::get_enabled_bitfield;
     use crate::utils::config::create_debug_config;
 
     #[test]
