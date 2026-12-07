@@ -3,18 +3,18 @@ use twilight_http::Client;
 use warp::Filter;
 use warp::http::StatusCode;
 use crate::context::Context;
-use crate::response_type;
+use crate::{all_macro, response_type};
 #[cfg(feature = "api")]
 use crate::gateway::clients::DiscordClients;
 
 #[cfg(feature = "http-interactions")]
 mod interactions;
 
-#[cfg(feature = "api")]
-mod login;
-
-#[cfg(feature = "api")]
-mod guilds;
+all_macro!(
+    cfg(feature = "api");
+    mod login;
+    mod guilds;
+);
 
 #[cfg(feature = "api")]
 mod users {

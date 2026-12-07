@@ -9,10 +9,11 @@ use crate::{
     database::{mongodb::MongoDBConnection, redis::RedisConnection},
     env_unwrap,
 };
-#[cfg(feature = "api")]
-use twilight_model::id::Id;
-#[cfg(feature = "api")]
-use twilight_model::id::marker::ApplicationMarker;
+all_macro!(
+    cfg(feature = "api");
+    use twilight_model::id::Id;
+    use twilight_model::id::marker::ApplicationMarker;
+);
 
 all_macro!(
     cfg(any(feature = "gateway", feature = "custom-clients"));
