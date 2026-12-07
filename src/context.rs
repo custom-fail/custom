@@ -1,57 +1,82 @@
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
+use crate::application::Application;
 use crate::{
     all_macro,
-    application::Application,
     database::{mongodb::MongoDBConnection, redis::RedisConnection},
     env_unwrap,
 };
-use twilight_model::id::Id;
-use twilight_model::id::marker::ApplicationMarker;
+all_macro!(
+    cfg(feature = "api");
+    use twilight_model::id::Id;
+    use twilight_model::id::marker::ApplicationMarker;
+);
 
 all_macro!(
-    cfg(feature = "gateway");
+    cfg(any(feature = "gateway", feature = "custom-clients"));
     use crate::bucket::Bucket;
     use crate::links::ScamLinks;
 );
 
 pub struct Context {
+    #[cfg(any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions"
+    ))]
     pub application: Application,
     pub mongodb: MongoDBConnection,
     pub redis: RedisConnection,
-    #[cfg(feature = "gateway")]
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub scam_domains: ScamLinks,
-    #[cfg(feature = "gateway")]
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub bucket: Bucket,
+    #[cfg(feature = "api")]
     pub application_id: Id<ApplicationMarker>,
 }
 
 impl Context {
-    pub async fn new(application_id: Id<ApplicationMarker>) -> Self {
+    pub async fn new(#[cfg(feature = "api")] application_id: Id<ApplicationMarker>) -> Self {
         let mongodb_uri = env_unwrap!("MONGODB_URI");
         let redis_url = env_unwrap!("REDIS_URL");
 
         let mongodb = MongoDBConnection::connect(mongodb_uri).await.unwrap();
         let redis = RedisConnection::connect(redis_url).unwrap();
 
-        #[cfg(feature = "gateway")]
+        #[cfg(any(feature = "gateway", feature = "custom-clients"))]
         let scam_domains = ScamLinks::new()
             .await
             .expect("Cannot load scam links manager");
-        #[cfg(feature = "gateway")]
+        #[cfg(any(feature = "gateway", feature = "custom-clients"))]
         scam_domains.connect();
 
-        #[cfg(feature = "gateway")]
+        #[cfg(any(feature = "gateway", feature = "custom-clients"))]
         let bucket: Bucket = Default::default();
 
+        #[cfg(any(
+            feature = "gateway",
+            feature = "custom-clients",
+            feature = "http-interactions"
+        ))]
         let application = Application::new();
 
         Self {
             mongodb,
             redis,
-            #[cfg(feature = "gateway")]
+            #[cfg(any(feature = "gateway", feature = "custom-clients"))]
             scam_domains,
-            #[cfg(feature = "gateway")]
+            #[cfg(any(feature = "gateway", feature = "custom-clients"))]
             bucket,
+            #[cfg(any(
+                feature = "gateway",
+                feature = "custom-clients",
+                feature = "http-interactions"
+            ))]
             application,
+            #[cfg(feature = "api")]
             application_id,
         }
     }

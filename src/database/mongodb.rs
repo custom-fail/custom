@@ -1,11 +1,12 @@
 use crate::database::redis::RedisConnection;
-#[cfg(any(feature = "tasks", feature = "custom-clients"))]
+#[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
 use crate::gateway::clients::ClientData;
 use crate::models::case::Case;
 use crate::models::config::GuildConfig;
 use crate::models::task::Task;
 use crate::utils::errors::Error;
 use dashmap::DashMap;
+#[cfg(feature = "tasks")]
 use futures_util::TryStreamExt;
 #[cfg(feature = "tasks")]
 use mongodb::bson::DateTime;
@@ -23,7 +24,7 @@ pub struct MongoDBConnection {
     pub database: Database,
     pub cases: Collection<Case>,
     pub configs: Collection<GuildConfig>,
-    #[cfg(any(feature = "tasks", feature = "custom-clients"))]
+    #[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
     pub clients: Collection<ClientData>,
     pub tasks: Collection<Task>,
     pub configs_cache: Arc<DashMap<Id<GuildMarker>, GuildConfig>>,
@@ -36,7 +37,7 @@ impl MongoDBConnection {
         let db = client.database("custom");
         let configs = db.collection::<GuildConfig>("configs");
         let cases = db.collection("cases");
-        #[cfg(any(feature = "tasks", feature = "custom-clients"))]
+        #[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
         let clients = db.collection("clients");
         let tasks = db.collection("tasks");
 
@@ -45,7 +46,7 @@ impl MongoDBConnection {
             database: db,
             cases,
             client,
-            #[cfg(any(feature = "tasks", feature = "custom-clients"))]
+            #[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
             clients,
             configs,
             tasks,

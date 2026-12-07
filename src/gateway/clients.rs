@@ -1,6 +1,7 @@
+#[cfg(feature = "custom-clients")]
 use crate::context::Context;
 use crate::database::mongodb::MongoDBConnection;
-#[cfg(any(feature = "gateway", feature = "custom-clients"))]
+#[cfg(feature = "custom-clients")]
 use crate::gateway::shard::connect_shards;
 use crate::utils::errors::Error;
 use dashmap::DashMap;
@@ -8,6 +9,7 @@ use futures_util::TryStreamExt;
 use mongodb::bson::doc;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+#[cfg(feature = "custom-clients")]
 use tokio::task::JoinHandle;
 use twilight_http::Client;
 use twilight_model::id::Id;
@@ -18,7 +20,7 @@ pub type DiscordClients = Arc<DashMap<Id<ApplicationMarker>, Arc<Client>>>;
 pub trait LoadDiscordClients {
     async fn load(mongodb: &MongoDBConnection) -> Result<DiscordClients, Error>;
 
-    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
+    #[cfg(feature = "custom-clients")]
     fn start(&self, context: Arc<Context>) -> Vec<JoinHandle<()>>;
 }
 
@@ -45,7 +47,7 @@ impl LoadDiscordClients for DiscordClients {
         Ok(Arc::new(DashMap::from_iter(clients)))
     }
 
-    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
+    #[cfg(feature = "custom-clients")]
     fn start(&self, context: Arc<Context>) -> Vec<JoinHandle<()>> {
         let mut clients = vec![];
         for value in self.iter() {

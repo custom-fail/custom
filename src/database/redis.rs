@@ -1,14 +1,19 @@
 use crate::database::mongodb::MongoDBConnection;
+#[cfg(feature = "api")]
 use crate::models::config::GuildConfig;
+#[cfg(feature = "api")]
 use crate::server::guild::commands::bitfield::get_enabled_bitfield;
 use crate::utils::errors::Error;
 use futures_util::StreamExt;
 use redis::AsyncCommands;
 use redis::{Client, RedisError};
 use serde::{Deserialize, Serialize};
+#[cfg(any(feature = "gateway", feature = "custom-clients"))]
 use serde_json::json;
 use std::str::FromStr;
+#[cfg(feature = "api")]
 use tokio::sync::mpsc::UnboundedSender;
+#[cfg(feature = "api")]
 use tokio::sync::mpsc::error::SendError;
 use tracing::info;
 use twilight_model::id::Id;
@@ -65,6 +70,7 @@ impl RedisConnection {
         })
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub async fn set_guild(
         &self,
         id: Id<GuildMarker>,
@@ -84,6 +90,7 @@ impl RedisConnection {
         serde_json::from_str(data.as_str()).map_err(Error::from)
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub async fn delete_guild(&self, id: Id<GuildMarker>) -> Result<(), RedisError> {
         let mut connection = connection!(self)?;
         connection.del(format!("guilds.{id}")).await
@@ -113,6 +120,7 @@ impl RedisConnection {
         Ok((score, position))
     }
 
+    #[cfg(feature = "api")]
     pub async fn guild_exists(&self, id: Id<GuildMarker>) -> Result<bool, RedisError> {
         let mut connection = connection!(self)?;
         connection.exists(format!("guilds.{id}")).await
@@ -127,6 +135,7 @@ impl RedisConnection {
         connection.zrevrange_withscores(path, 0, limit - 1).await
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub async fn increase(
         &self,
         path: String,
@@ -137,6 +146,7 @@ impl RedisConnection {
         connection.zincr(path, user_id.to_string(), count).await
     }
 
+    #[cfg(feature = "api")]
     pub async fn set_commands_as_synced(&self, config: &GuildConfig) -> Result<(), RedisError> {
         let mut connection = connection!(self)?;
         let bitfield = get_enabled_bitfield(&config);
@@ -150,6 +160,7 @@ impl RedisConnection {
         Ok(())
     }
 
+    #[cfg(feature = "api")]
     pub async fn are_commands_synced(&self, config: &GuildConfig) -> Result<bool, RedisError> {
         let mut connection = connection!(self)?;
         let bitfield = get_enabled_bitfield(&config);

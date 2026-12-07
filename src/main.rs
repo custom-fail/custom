@@ -1,4 +1,5 @@
 use crate::context::Context;
+#[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
 use crate::gateway::clients::{DiscordClients, LoadDiscordClients};
 use dotenv::dotenv;
 use std::sync::Arc;
@@ -7,7 +8,7 @@ use tracing::info;
 use twilight_http::Client;
 
 all_macro!(
-    cfg(feature = "gateway");
+    cfg(any(feature = "gateway", feature = "custom-clients"));
     mod events;
     mod links;
     mod bucket;
@@ -15,10 +16,25 @@ all_macro!(
 
 mod context;
 
-#[cfg(any(feature = "gateway", feature = "custom-clients", feature = "tasks"))]
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "tasks",
+    feature = "api"
+))]
 mod gateway;
 
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
 mod application;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
 mod commands;
 mod database;
 mod models;
@@ -52,9 +68,16 @@ async fn main() {
         "current user fetched: {}#{}",
         current_user.name, current_user.discriminator
     );
+    #[cfg(feature = "api")]
     let application_id = current_user.id.cast();
 
-    let context = Arc::new(Context::new(application_id).await);
+    let context = Arc::new(
+        Context::new(
+            #[cfg(feature = "api")]
+            application_id,
+        )
+        .await,
+    );
     let cloned_context = context.clone();
     tokio::spawn(async move {
         let context = cloned_context;
@@ -67,6 +90,7 @@ async fn main() {
 
     let mut threads: Vec<JoinHandle<()>> = vec![];
 
+    #[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
     let discord_clients = DiscordClients::load(&context.mongodb).await.unwrap();
 
     #[cfg(feature = "tasks")]
@@ -76,7 +100,7 @@ async fn main() {
         main_http.to_owned(),
     ));
 
-    #[cfg(any(feature = "custom-clients"))]
+    #[cfg(feature = "custom-clients")]
     threads.append(&mut discord_clients.start(context.to_owned()));
 
     #[cfg(feature = "gateway")]
@@ -96,10 +120,9 @@ async fn main() {
 
     #[cfg(any(feature = "api", feature = "http-interactions"))]
     {
-        const INVALID_PUBLIC_KEY: &str = "PUBLIC_KEY provided in .env is invalid";
-
         #[cfg(feature = "http-interactions")]
         let public_key = {
+            const INVALID_PUBLIC_KEY: &str = "PUBLIC_KEY provided in .env is invalid";
             let public_key = env_unwrap!("PUBLIC_KEY");
             let mut bytes_slice = [0; 32];
             let pbk_bytes = hex::decode(public_key.as_str()).expect(INVALID_PUBLIC_KEY);
@@ -111,6 +134,7 @@ async fn main() {
             80,
             context,
             main_http,
+            #[cfg(feature = "api")]
             discord_clients,
             #[cfg(feature = "http-interactions")]
             public_key,
