@@ -1,5 +1,4 @@
 use crate::utils::embeds::EmbedBuilder;
-use redis::RedisError;
 use twilight_model::channel::message::MessageFlags;
 use twilight_model::http::interaction::{
     InteractionResponse, InteractionResponseData, InteractionResponseType,
@@ -13,6 +12,17 @@ pub enum Error {
     Message(String),
 }
 
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::Debug(errors) => write!(f, "{}", errors.join("; ")),
+            Error::Message(message) => write!(f, "{message}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
 impl From<String> for Error {
     fn from(message: String) -> Self {
         Self::Message(message)
@@ -22,24 +32,6 @@ impl From<String> for Error {
 impl From<&str> for Error {
     fn from(message: &str) -> Self {
         Self::Message(message.to_string())
-    }
-}
-
-impl From<RedisError> for Error {
-    fn from(error: RedisError) -> Self {
-        Self::Debug(vec![format!("{:?}", error)])
-    }
-}
-
-impl From<mongodb::error::Error> for Error {
-    fn from(error: mongodb::error::Error) -> Self {
-        Self::Debug(vec![format!("{:?}", error)])
-    }
-}
-
-impl From<mongodb::bson::de::Error> for Error {
-    fn from(error: mongodb::bson::de::Error) -> Self {
-        Self::Debug(vec![format!("{:?}", error)])
     }
 }
 

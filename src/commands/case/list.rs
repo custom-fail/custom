@@ -1,15 +1,10 @@
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
-use crate::models::case::Case;
 use crate::models::config::GuildConfig;
 use crate::utils::avatars::get_avatar_url;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
-use futures_util::{StreamExt, TryStreamExt};
-use mongodb::bson;
-use mongodb::bson::doc;
-use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
@@ -19,18 +14,6 @@ use twilight_model::channel::message::component::{
 use twilight_model::channel::message::embed::{EmbedAuthor, EmbedFooter};
 use twilight_model::channel::message::{Component, Embed};
 use twilight_model::http::interaction::InteractionResponseData;
-
-#[derive(Serialize, Deserialize)]
-struct ActionDocument {
-    action: u8,
-}
-
-#[derive(Serialize, Deserialize)]
-struct CountActions {
-    #[serde(rename = "_id")]
-    target: ActionDocument,
-    count: usize,
-}
 
 pub async fn run(
     interaction: InteractionContext,
@@ -68,62 +51,26 @@ pub async fn run(
         _ => None,
     };
 
-    let filter = if let Some(action_type) = action_type {
-        doc! {
-            "member_id": member_id.to_string(),
-            "guild_id": guild_id.to_string(),
-            "removed": false,
-            "action": (action_type as i64)
-        }
-    } else {
-        doc! {
-            "member_id": member_id.to_string(),
-            "guild_id": guild_id.to_string(),
-            "removed": false
-        }
-    };
-
     let case_list = context
-        .mongodb
-        .cases
-        .find(filter.clone())
-        .limit(6)
-        .skip((page - 1) * 6)
-        .sort(doc! { "created_at": -1_i32 })
-        .await
-        .map_err(Error::from)?;
-
-    let case_list: Vec<Case> = case_list.try_collect().await.map_err(Error::from)?;
+        .db
+        .list_cases(guild_id, *member_id, action_type, page, 6)
+        .await?;
 
     if case_list.is_empty() {
         return Err(Error::from("This user has no cases"));
     }
 
-    let mut count = context
-        .mongodb
-        .cases
-        .aggregate([
-            doc! { "$match": filter },
-            doc! {
-                "$group": {
-                    "_id": { "action": "$action" },
-                    "count": { "$sum": 1_u32 },
-                    "totalValue": { "$sum": "$count" }
-                }
-            },
-        ])
-        .await
-        .map_err(Error::from)?;
+    let counts = context
+        .db
+        .count_cases_by_action(guild_id, *member_id, action_type)
+        .await?;
 
     let mut total = 0;
     let mut footer = vec![];
 
-    while let Some(result) = count.next().await {
-        let result = result.map_err(Error::from)?;
-        let result: CountActions = bson::from_document(result).map_err(Error::from)?;
-
+    for result in counts {
         if let Some(action_type) = action_type {
-            if action_type == result.target.action {
+            if action_type == result.action {
                 total += result.count;
             }
         } else {
@@ -132,7 +79,7 @@ pub async fn run(
 
         footer.push(format!(
             "{}: {}",
-            match result.target.action {
+            match result.action {
                 7 => "Mutes",
                 1 => "Warns",
                 4 => "Bans",

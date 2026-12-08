@@ -3,7 +3,6 @@ use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::commands::options::LoadOptions;
 use crate::context::Context;
 use crate::extract;
-use crate::utils::errors::Error;
 use std::sync::Arc;
 use tracing::{Instrument, debug, debug_span};
 use twilight_http::Client;
@@ -33,10 +32,9 @@ async fn handle_command(
     extract!(interaction_ctx.orginal, guild_id);
 
     let config = context
-        .mongodb
+        .db
         .get_config(guild_id)
-        .await
-        .map_err(Error::from)?;
+        .await?;
 
     let execute_as_slower = interaction_ctx.orginal.target_id().is_none()
         && context.application.is_slower(&command.name).await;

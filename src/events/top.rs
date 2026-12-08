@@ -12,19 +12,19 @@ pub async fn run(
     }
 
     let guild_id = message.guild_id.ok_or(())?;
-    let config = context.mongodb.get_config(guild_id).await.map_err(|_| ())?;
+    let config = context.db.get_config(guild_id).await.map_err(|_| ())?;
     let top_config = config.top.ok_or(())?;
     let author_id = message.author.id;
 
     if top_config.week {
-        context.redis
+        context.db
             .increase(format!("top_week.{guild_id}"), author_id, 1)
             .await
             .map_err(|_| ())?;
     }
 
     if top_config.day {
-        context.redis
+        context.db
             .increase(format!("top_day.{guild_id}"), author_id, 1)
             .await
             .map_err(|_| ())?;

@@ -4,8 +4,6 @@ use crate::models::config::GuildConfig;
 use crate::server::guild::commands::get_guild_commands_list;
 use crate::server::guild::ws::{Connection, OutboundAction, OutboundMessage};
 use json_patch::Patch;
-use mongodb::bson::doc;
-use mongodb::bson::oid::ObjectId;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -60,7 +58,7 @@ impl GuildsEditing {
     pub async fn remove_connection(
         &self,
         guild_id: Id<GuildMarker>,
-        session_id: ObjectId,
+        session_id: u64,
     ) -> Option<()> {
         let guild = self.get_guild(guild_id).await?;
         let mut lock = guild.lock().await;
@@ -140,10 +138,10 @@ impl GuildsEditing {
         guild_id: Id<GuildMarker>,
     ) -> Option<(GuildConfig, Vec<Change>, Vec<Id<UserMarker>>)> {
         let config = context
-            .mongodb
+            .db
             .get_config(guild_id)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
 
         let guild = self.get_guild(guild_id).await?;
@@ -164,10 +162,10 @@ impl GuildsEditing {
         is_synced: bool,
     ) -> Option<()> {
         let config = context
-            .mongodb
+            .db
             .get_config(guild_id)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
 
         let guild = self.get_guild(guild_id).await?;
@@ -192,10 +190,10 @@ impl GuildsEditing {
         guild_id: Id<GuildMarker>,
     ) -> Option<bool> {
         let config = context
-            .mongodb
+            .db
             .get_config(guild_id)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
 
         let is_guild_premium = config.premium;
@@ -231,21 +229,18 @@ impl GuildsEditing {
         }
 
         let is_synced = context
-            .redis
+            .db
             .are_commands_synced(&new_config)
             .await
-            .inspect_err(|error| error!(name: "redis error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .unwrap_or_else(|_| true);
 
         context
-            .mongodb
-            .configs
-            .replace_one(doc! { "guild_id": guild_id.to_string() }, new_config)
-            .upsert(true)
+            .db
+            .save_config(guild_id, new_config)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
-        context.mongodb.configs_cache.remove(&guild_id);
 
         guild_lock.changes = vec![];
 
@@ -260,10 +255,10 @@ impl GuildsEditing {
         guild_id: Id<GuildMarker>,
     ) -> Option<GuildConfig> {
         let config = context
-            .mongodb
+            .db
             .get_config(guild_id)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
 
         let guild_discord_http = config

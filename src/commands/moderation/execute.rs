@@ -1,7 +1,7 @@
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
-use crate::database::redis::RedisConnection;
+use crate::database::Database;
 use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
 use crate::models::config::moderation::MuteMode;
@@ -13,7 +13,6 @@ use crate::utils::uppercase::FirstLetterToUpperCase;
 use crate::{extract, get_option, get_required_option};
 use chrono::Utc;
 use humantime::Duration;
-use mongodb::bson::DateTime;
 use std::str::FromStr;
 use std::sync::Arc;
 use twilight_http::Client;
@@ -62,7 +61,7 @@ pub async fn run(
         .map_err(Error::from)?;
 
     if let Some(target_member) = &target_member {
-        if !check_position(&context.redis, guild_id, target_member, member).await? {
+        if !check_position(&context.db, guild_id, target_member, member).await? {
             return Err(Error::from(
                 "Missing Permissions: Cannot execute moderation action on user with higher role",
             ));
@@ -122,9 +121,9 @@ pub async fn run(
                 .map_err(Error::from)?;
 
             context
-                .mongodb
+                .db
                 .create_task(Task {
-                    execute_at: DateTime::from_millis(end_at * 1000),
+                    execute_at: end_at * 1000,
                     guild_id,
                     action: TaskAction::RemoveMuteRole(target_id),
                 })
@@ -132,11 +131,11 @@ pub async fn run(
         }
     };
 
-    let index = context.mongodb.get_next_case_index(guild_id).await? as u16;
+    let index = context.db.get_next_case_index(guild_id).await? as u16;
 
     let case = Case {
         moderator_id: user_id,
-        created_at: DateTime::now(),
+        created_at: Utc::now().timestamp_millis(),
         guild_id,
         member_id: target_id,
         action: case_type,
@@ -154,9 +153,9 @@ pub async fn run(
         "ban" => {
             if let Some((_, end_at)) = duration {
                 context
-                    .mongodb
+                    .db
                     .create_task(Task {
-                        execute_at: DateTime::from_millis(end_at * 1000),
+                        execute_at: end_at * 1000,
                         guild_id,
                         action: TaskAction::RemoveBan(target_id),
                     })
@@ -170,10 +169,9 @@ pub async fn run(
     let case_embed = case.to_embed(discord_http.to_owned()).await?;
 
     let result_case = context
-        .mongodb
+        .db
         .create_case(
             discord_http.to_owned(),
-            &context.redis,
             case,
             case_embed.to_owned(),
             if moderation_config.dm_case {
@@ -293,12 +291,12 @@ fn get_highest_role_pos(sorted_roles: &[Id<RoleMarker>], target_roles: &[Id<Role
 
 /// Checks is position of the moderator role higher then position of the target role
 async fn check_position(
-    redis: &RedisConnection,
+    db: &Database,
     guild_id: Id<GuildMarker>,
     target_member: &Member,
     member: PartialMember,
 ) -> Result<bool, Error> {
-    let guild = redis.get_guild(guild_id).await.map_err(Error::from)?;
+    let guild = db.get_guild(guild_id).await?;
 
     let target_role_index = get_highest_role_pos(&guild.roles, &target_member.roles);
 

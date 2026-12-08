@@ -27,10 +27,9 @@ pub async fn run(
     }
 
     let (user_score, user_position) = context
-        .redis
+        .db
         .get_by_user(format!("top_{week_or_day}.{guild_id}"), user.id)
-        .await
-        .map_err(Error::from)?;
+        .await?;
 
     let mut result = format!(
         "You are **{}** with **{user_score}** messages",
@@ -38,10 +37,9 @@ pub async fn run(
     );
 
     let leaderboard = context
-        .redis
+        .db
         .get_all(format!("top_{week_or_day}.{guild_id}"), 3)
-        .await
-        .map_err(Error::from)?;
+        .await?;
 
     let leaderboard_string = leaderboard
         .iter()
@@ -68,25 +66,23 @@ pub async fn run(
 
     if user_position > 0 {
         let user_after = context
-            .redis
+            .db
             .get_by_position(
                 format!("top_{week_or_day}.{guild_id}"),
                 (user_position - 1) as usize,
             )
-            .await
-            .map_err(Error::from)?
+            .await?
             .ok_or("There is no user_after")?;
         result = format!("{result}**{user_after}** messages to beat next user\n");
     }
 
     let user_before = context
-        .redis
+        .db
         .get_by_position(
             format!("top_{week_or_day}.{guild_id}"),
             (user_position + 1) as usize,
         )
-        .await
-        .map_err(Error::from)?
+        .await?
         .ok_or("There is no `user_before`")?;
     result = format!("{result}**{user_before}** messages for user before (to you)");
 

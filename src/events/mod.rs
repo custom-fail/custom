@@ -23,7 +23,7 @@ pub async fn on_event(
             self::restore::mutes::run(event, discord_http, context).await.ok();
         }
         Event::BanRemove(event) => {
-            self::restore::bans::run(event, &context.mongodb).await.ok();
+            self::restore::bans::run(event, &context.db).await.ok();
         }
         Event::MessageCreate(event) => {
             self::automod::run(event.message.to_owned(), discord_http, context.to_owned(), TriggerEvent::MessageCreate).await.ok();
@@ -35,22 +35,22 @@ pub async fn on_event(
         Event::GuildCreate(event) => {
             let guild = if let GuildCreate::Available(guild) = *event { guild } else { return Ok(()) };
             tokio::spawn(self::setup::run(guild.id, guild.joined_at, discord_http));
-            self::cache::on_guild_create(&context.redis, guild).await.ok();
+            self::cache::on_guild_create(&context.db, guild).await.ok();
         },
         Event::GuildUpdate(event) => {
-            self::cache::on_guild_update(&context.redis, event).await.ok();
+            self::cache::on_guild_update(&context.db, event).await.ok();
         },
         Event::GuildDelete(event) => {
-            self::cache::delete_guild(&context.redis, event.id).await.ok();
+            self::cache::delete_guild(&context.db, event.id).await.ok();
         },
         Event::RoleCreate(event) => {
-            self::cache::fetch_and_set(&context.redis, discord_http, event.guild_id).await.ok();
+            self::cache::fetch_and_set(&context.db, discord_http, event.guild_id).await.ok();
         },
         Event::RoleUpdate(event) => {
-            self::cache::fetch_and_set(&context.redis, discord_http, event.guild_id).await.ok();
+            self::cache::fetch_and_set(&context.db, discord_http, event.guild_id).await.ok();
         },
         Event::RoleDelete(event) => {
-            self::cache::fetch_and_set(&context.redis, discord_http, event.guild_id).await.ok();
+            self::cache::fetch_and_set(&context.db, discord_http, event.guild_id).await.ok();
         },
         Event::GuildAuditLogEntryCreate(event) => {
             self::case::run(event, discord_http, context).await.ok();

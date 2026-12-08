@@ -55,23 +55,14 @@ async fn main() {
     let application_id = current_user.id.cast();
 
     let context = Arc::new(Context::new(application_id).await);
-    let cloned_context = context.clone();
-    tokio::spawn(async move {
-        let context = cloned_context;
-        context
-            .redis
-            .watch_config_updates(&context.mongodb)
-            .await
-            .unwrap();
-    });
 
     let mut threads: Vec<JoinHandle<()>> = vec![];
 
-    let discord_clients = DiscordClients::load(&context.mongodb).await.unwrap();
+    let discord_clients = DiscordClients::load(&context.db).await.unwrap();
 
     #[cfg(feature = "tasks")]
     threads.push(tasks::run(
-        context.mongodb.to_owned(),
+        context.db.to_owned(),
         discord_clients.to_owned(),
         main_http.to_owned(),
     ));
