@@ -77,6 +77,12 @@ impl From<serde_json::Error> for Error {
     }
 }
 
+impl From<sqlx::Error> for Error {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Debug(vec![format!("{:?}", error)])
+    }
+}
+
 impl From<twilight_validate::command::CommandValidationError> for Error {
     fn from(error: CommandValidationError) -> Self {
         Self::Debug(vec![error.to_string(), format!("{:?}", error)])
