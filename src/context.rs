@@ -1,9 +1,4 @@
-use crate::{
-    all_macro,
-    application::Application,
-    database::Database,
-    env_unwrap,
-};
+use crate::{all_macro, application::Application, database::Database, env_unwrap};
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 

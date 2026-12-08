@@ -29,30 +29,24 @@ impl Database {
         path: String,
         user_id: Id<UserMarker>,
     ) -> Result<(u32, u32), Error> {
-        let (score,): (i64,) = sqlx::query_as(
-            "SELECT score FROM scoreboards WHERE path = $1 AND user_id = $2",
-        )
-        .bind(&path)
-        .bind(user_id.get() as i64)
-        .fetch_one(&self.pool)
-        .await?;
+        let (score,): (i64,) =
+            sqlx::query_as("SELECT score FROM scoreboards WHERE path = $1 AND user_id = $2")
+                .bind(&path)
+                .bind(user_id.get() as i64)
+                .fetch_one(&self.pool)
+                .await?;
 
-        let (position,): (i64,) = sqlx::query_as(
-            "SELECT COUNT(*) FROM scoreboards WHERE path = $1 AND score > $2",
-        )
-        .bind(path)
-        .bind(score)
-        .fetch_one(&self.pool)
-        .await?;
+        let (position,): (i64,) =
+            sqlx::query_as("SELECT COUNT(*) FROM scoreboards WHERE path = $1 AND score > $2")
+                .bind(path)
+                .bind(score)
+                .fetch_one(&self.pool)
+                .await?;
 
         Ok((score as u32, position as u32))
     }
 
-    pub async fn get_all(
-        &self,
-        path: String,
-        limit: isize,
-    ) -> Result<Vec<(String, u32)>, Error> {
+    pub async fn get_all(&self, path: String, limit: isize) -> Result<Vec<(String, u32)>, Error> {
         let rows: Vec<(i64, i64)> = sqlx::query_as(
             "SELECT user_id, score FROM scoreboards
              WHERE path = $1

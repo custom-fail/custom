@@ -21,11 +21,7 @@ pub fn run(
     tokio::spawn(interval(db, discord_clients, discord_http))
 }
 
-pub async fn interval(
-    db: Database,
-    discord_clients: DiscordClients,
-    discord_http: Arc<Client>,
-) {
+pub async fn interval(db: Database, discord_clients: DiscordClients, discord_http: Arc<Client>) {
     loop {
         let tasks = db.get_and_delete_future_tasks(60 * 1000).await;
 
@@ -50,9 +46,7 @@ pub async fn interval(
 }
 
 pub async fn execute_task(task: Task, config: GuildConfig, discord_http: Arc<Client>) {
-    let execute_in =
-        u64::try_from(task.execute_at - Utc::now().timestamp_millis())
-            .unwrap_or(0); // If number is negative set it to 0 (execute it now)
+    let execute_in = u64::try_from(task.execute_at - Utc::now().timestamp_millis()).unwrap_or(0); // If number is negative set it to 0 (execute it now)
     tokio::time::sleep_until(Instant::now() + Duration::from_millis(execute_in)).await;
 
     run_action(task, config, discord_http).await.ok();

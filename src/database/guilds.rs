@@ -14,11 +14,7 @@ pub struct PartialGuild {
 }
 
 impl Database {
-    pub async fn set_guild(
-        &self,
-        id: Id<GuildMarker>,
-        guild: PartialGuild,
-    ) -> Result<(), Error> {
+    pub async fn set_guild(&self, id: Id<GuildMarker>, guild: PartialGuild) -> Result<(), Error> {
         let data = serde_json::to_string(&guild)?;
 
         sqlx::query(
@@ -34,11 +30,10 @@ impl Database {
     }
 
     pub async fn get_guild(&self, id: Id<GuildMarker>) -> Result<PartialGuild, Error> {
-        let (data,): (String,) =
-            sqlx::query_as("SELECT data FROM guilds WHERE guild_id = $1")
-                .bind(id.get() as i64)
-                .fetch_one(&self.pool)
-                .await?;
+        let (data,): (String,) = sqlx::query_as("SELECT data FROM guilds WHERE guild_id = $1")
+            .bind(id.get() as i64)
+            .fetch_one(&self.pool)
+            .await?;
 
         serde_json::from_str(&data).map_err(Error::from)
     }

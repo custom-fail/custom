@@ -31,10 +31,7 @@ async fn handle_command(
 
     extract!(interaction_ctx.orginal, guild_id);
 
-    let config = context
-        .db
-        .get_config(guild_id)
-        .await?;
+    let config = context.db.get_config(guild_id).await?;
 
     let execute_as_slower = interaction_ctx.orginal.target_id().is_none()
         && context.application.is_slower(&command.name).await;

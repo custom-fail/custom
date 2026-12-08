@@ -11,11 +11,10 @@ impl Database {
             return Ok(config.to_owned());
         }
 
-        let row: Option<(String,)> =
-            sqlx::query_as("SELECT data FROM configs WHERE guild_id = $1")
-                .bind(guild_id.get() as i64)
-                .fetch_optional(&self.pool)
-                .await?;
+        let row: Option<(String,)> = sqlx::query_as("SELECT data FROM configs WHERE guild_id = $1")
+            .bind(guild_id.get() as i64)
+            .fetch_optional(&self.pool)
+            .await?;
 
         let config = match row {
             Some((data,)) => serde_json::from_str(&data)?,
