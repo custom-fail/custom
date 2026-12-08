@@ -10,4 +10,13 @@ fn main() {
         );
         std::process::exit(1);
     }
+
+    #[cfg(not(feature = "sqlite"))]
+    #[cfg(not(feature = "postgres"))]
+    {
+        eprintln!(
+            "You need to specify a database feature before compiling code\n\tEnable either `sqlite` (default) or `postgres`"
+        );
+        std::process::exit(1);
+    }
 }
