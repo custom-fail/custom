@@ -28,10 +28,9 @@ pub async fn run(
     }
 
     let leaderboard = context
-        .redis
+        .db
         .get_all(format!("top_{week_or_day}.{guild_id}"), 3)
-        .await
-        .map_err(Error::from)?;
+        .await?;
 
     let leaderboard_string = leaderboard
         .iter()

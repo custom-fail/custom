@@ -4,7 +4,6 @@ use crate::context::Context;
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
-use mongodb::bson::doc;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
@@ -20,7 +19,7 @@ pub async fn run(
     extract!(interaction.orginal, member, guild_id);
     extract!(member, user);
 
-    let case_index = get_required_option!(
+    let case_index = *get_required_option!(
         interaction.options.get("number"),
         CommandOptionValue::Integer
     );
@@ -36,11 +35,9 @@ pub async fn run(
     }
 
     let mut case = context
-        .mongodb
-        .cases
-        .find_one(doc! { "guild_id": guild_id.to_string(), "index": case_index, "removed": false })
-        .await
-        .map_err(Error::from)?
+        .db
+        .find_case(guild_id, case_index, false)
+        .await?
         .ok_or("There is no case with selected id")?;
 
     if case.moderator_id != user.id {
@@ -48,14 +45,9 @@ pub async fn run(
     }
 
     context
-        .mongodb
-        .cases
-        .update_one(
-            doc! { "guild_id": guild_id.to_string(), "index": case_index, "removed": false },
-            doc! { "$set": {"reason": reason.to_owned() } },
-        )
-        .await
-        .map_err(Error::from)?;
+        .db
+        .update_case_reason(guild_id, case_index, reason.to_owned())
+        .await?;
 
     case.reason = Some(reason);
 

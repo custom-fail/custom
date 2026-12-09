@@ -1,8 +1,7 @@
-use crate::database::redis::RedisConnection;
+use crate::database::Database;
 use crate::utils::avatars::{DEFAULT_AVATAR, get_avatar_url, get_guild_icon_url};
 use crate::utils::errors::Error;
 use humantime::format_duration;
-use mongodb::bson::DateTime;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration as StdDuration;
@@ -17,7 +16,7 @@ use twilight_model::util::datetime::TimestampParseError;
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Case {
     pub moderator_id: Id<UserMarker>,
-    pub created_at: DateTime,
+    pub created_at: i64,
     pub guild_id: Id<GuildMarker>,
     pub member_id: Id<UserMarker>,
     pub action: CaseActionType,
@@ -71,8 +70,8 @@ impl From<CaseActionType> for u8 {
 }
 
 impl Case {
-    pub async fn to_dm_embed(&self, redis: &RedisConnection) -> Result<Embed, Error> {
-        let guild = redis.get_guild(self.guild_id).await.map_err(Error::from)?;
+    pub async fn to_dm_embed(&self, db: &Database) -> Result<Embed, Error> {
+        let guild = db.get_guild(self.guild_id).await?;
         let guild_icon_url = get_guild_icon_url(guild.icon, self.guild_id);
 
         let author = EmbedAuthor {
@@ -123,7 +122,7 @@ impl Case {
         member: bool,
         moderator: bool,
     ) -> Result<Embed, TimestampParseError> {
-        let timestamp = Timestamp::from_secs(self.created_at.timestamp_millis() / 1000)?;
+        let timestamp = Timestamp::from_secs(self.created_at / 1000)?;
 
         let mut description = format!(
             "Action:** {:?}{}\n**Reason:** {}",

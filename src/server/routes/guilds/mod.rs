@@ -37,16 +37,7 @@ async fn run(
     let ids: Vec<Id<GuildMarker>> = guilds
         .iter().map(|guild| guild.id).collect();
 
-    let mut pipe = redis::pipe().to_owned();
-    ids.iter().for_each(|id| { pipe.exists(format!("guilds.{id}")); });
-
-    let result: Vec<bool> = pipe.query_async(
-        &mut context.redis.client.get_multiplexed_async_connection().await.map_rejection()?
-    ).await.map_rejection()?;
-
-    let mutual = result.into_iter().enumerate()
-        .filter_map(|(i, exists)| if exists { Some(ids[i]) } else { None })
-        .collect();
+    let mutual = context.db.filter_mutual_guilds(&ids).await.map_rejection()?;
 
     Ok(warp::reply::json(&Response { guilds, mutual }))
 }

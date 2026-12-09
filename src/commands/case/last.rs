@@ -3,9 +3,7 @@ use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::models::config::GuildConfig;
 use crate::utils::embeds::interaction_response_data_from_embed;
-use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
-use mongodb::bson::doc;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
@@ -21,12 +19,10 @@ pub async fn run(
     let member_id =
         *get_required_option!(interaction.options.get("member"), CommandOptionValue::User);
 
-    let case = context.mongodb.cases.find_one(
-        doc! { "guild_id": guild_id.to_string(), "member_id": member_id.to_string(), "removed": false },
-    )
-        .sort(doc! { "created_at": (-1_i32) })
-        .await
-        .map_err(Error::from)?
+    let case = context
+        .db
+        .find_last_case(guild_id, member_id)
+        .await?
         .ok_or("This user has no cases")?;
 
     Ok((

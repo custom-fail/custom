@@ -2,9 +2,7 @@ use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::models::config::GuildConfig;
-use crate::utils::errors::Error;
 use crate::{get_option, get_required_option};
-use mongodb::bson::doc;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
@@ -23,18 +21,9 @@ pub async fn run(
     );
 
     let removed_case = context
-        .mongodb
-        .cases
-        .find_one_and_update(
-            doc! {
-                "guild_id": config.guild_id.to_string(),
-                "index": case_index,
-                "removed": false
-            },
-            doc! { "$set": {"removed": true } },
-        )
-        .await
-        .map_err(Error::from)?
+        .db
+        .remove_case(config.guild_id, case_index)
+        .await?
         .ok_or("Cannot find case with selected id")?;
 
     Ok((

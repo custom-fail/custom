@@ -1,9 +1,4 @@
-use crate::{
-    all_macro,
-    application::Application,
-    database::{mongodb::MongoDBConnection, redis::RedisConnection},
-    env_unwrap,
-};
+use crate::{all_macro, application::Application, database::Database, env_unwrap};
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 
@@ -15,8 +10,7 @@ all_macro!(
 
 pub struct Context {
     pub application: Application,
-    pub mongodb: MongoDBConnection,
-    pub redis: RedisConnection,
+    pub db: Database,
     #[cfg(feature = "gateway")]
     pub scam_domains: ScamLinks,
     #[cfg(feature = "gateway")]
@@ -26,11 +20,8 @@ pub struct Context {
 
 impl Context {
     pub async fn new(application_id: Id<ApplicationMarker>) -> Self {
-        let mongodb_uri = env_unwrap!("MONGODB_URI");
-        let redis_url = env_unwrap!("REDIS_URL");
-
-        let mongodb = MongoDBConnection::connect(mongodb_uri).await.unwrap();
-        let redis = RedisConnection::connect(redis_url).unwrap();
+        let database_url = env_unwrap!("DATABASE_URL");
+        let db = Database::connect(database_url).await.unwrap();
 
         #[cfg(feature = "gateway")]
         let scam_domains = ScamLinks::new()
@@ -45,8 +36,7 @@ impl Context {
         let application = Application::new();
 
         Self {
-            mongodb,
-            redis,
+            db,
             #[cfg(feature = "gateway")]
             scam_domains,
             #[cfg(feature = "gateway")]
