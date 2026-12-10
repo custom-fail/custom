@@ -38,19 +38,34 @@ pub async fn on_event(
             self::cache::on_guild_create(&context.db, guild).await.ok();
         },
         Event::GuildUpdate(event) => {
-            self::cache::on_guild_update(&context.db, event).await.ok();
+            self::cache::on_guild_update(&context.db, discord_http, event).await.ok();
         },
         Event::GuildDelete(event) => {
             self::cache::delete_guild(&context.db, event.id).await.ok();
         },
         Event::RoleCreate(event) => {
-            self::cache::fetch_and_set(&context.db, discord_http, event.guild_id).await.ok();
+            self::cache::on_role_upsert(&context.db, discord_http, event.guild_id, event.role).await.ok();
         },
         Event::RoleUpdate(event) => {
-            self::cache::fetch_and_set(&context.db, discord_http, event.guild_id).await.ok();
+            self::cache::on_role_upsert(&context.db, discord_http, event.guild_id, event.role).await.ok();
         },
         Event::RoleDelete(event) => {
-            self::cache::fetch_and_set(&context.db, discord_http, event.guild_id).await.ok();
+            self::cache::on_role_delete(&context.db, discord_http, event.guild_id, event.role_id).await.ok();
+        },
+        Event::ChannelCreate(event) => {
+            if let Some(guild_id) = event.guild_id {
+                self::cache::on_channel_upsert(&context.db, discord_http, guild_id, event.0).await.ok();
+            }
+        },
+        Event::ChannelUpdate(event) => {
+            if let Some(guild_id) = event.guild_id {
+                self::cache::on_channel_upsert(&context.db, discord_http, guild_id, event.0).await.ok();
+            }
+        },
+        Event::ChannelDelete(event) => {
+            if let Some(guild_id) = event.guild_id {
+                self::cache::on_channel_delete(&context.db, discord_http, guild_id, event.id).await.ok();
+            }
         },
         Event::GuildAuditLogEntryCreate(event) => {
             self::case::run(event, discord_http, context).await.ok();

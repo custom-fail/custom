@@ -126,8 +126,25 @@ pub async fn handle_connection(
         .get_initialization_data(&context, guild_id)
         .await
     {
+        let cached = match context.db.get_guild(guild.id).await {
+            Ok(cached) => cached,
+            Err(_) => {
+                let guild_discord_http = saved_config
+                    .application_id
+                    .and_then(|id| discord_clients.get(&id).map(|c| c.value().clone()))
+                    .unwrap_or_else(|| discord_http.clone());
+                ok_or_return!(
+                    context
+                        .db
+                        .fetch_and_set_guild(&guild_discord_http, guild.id)
+                        .await,
+                    Ok
+                )
+            }
+        };
+
         let _ = tx.send(OutboundAction::Message(OutboundMessage::Initialization {
-            cached: ok_or_return!(context.db.get_guild(guild.id).await, Ok),
+            cached,
             oauth2: guild.to_owned(),
             saved_config,
             changes,

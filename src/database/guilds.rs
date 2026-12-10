@@ -2,18 +2,124 @@ use crate::database::{Database, Db};
 use crate::utils::errors::Error;
 use serde::{Deserialize, Serialize};
 use sqlx::QueryBuilder;
+use twilight_http::Client;
+use twilight_model::channel::{Channel, ChannelType};
+use twilight_model::guild::{Permissions, Role};
 use twilight_model::id::Id;
-use twilight_model::id::marker::{GuildMarker, RoleMarker};
+use twilight_model::id::marker::{ChannelMarker, GuildMarker, RoleMarker};
 use twilight_model::util::ImageHash;
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct PartialRole {
+    pub id: Id<RoleMarker>,
+    pub name: String,
+    pub color: u32,
+    pub position: i64,
+    pub permissions: Permissions,
+    pub managed: bool,
+    pub hoist: bool,
+    pub mentionable: bool,
+}
+
+impl From<&Role> for PartialRole {
+    fn from(role: &Role) -> Self {
+        Self {
+            id: role.id,
+            name: role.name.clone(),
+            color: role.colors.primary_color,
+            position: role.position,
+            permissions: role.permissions,
+            managed: role.managed,
+            hoist: role.hoist,
+            mentionable: role.mentionable,
+        }
+    }
+}
+
+impl From<Role> for PartialRole {
+    fn from(role: Role) -> Self {
+        Self {
+            id: role.id,
+            name: role.name,
+            color: role.colors.primary_color,
+            position: role.position,
+            permissions: role.permissions,
+            managed: role.managed,
+            hoist: role.hoist,
+            mentionable: role.mentionable,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct PartialChannel {
+    pub id: Id<ChannelMarker>,
+    pub name: Option<String>,
+    pub kind: ChannelType,
+    pub position: Option<i32>,
+    pub parent_id: Option<Id<ChannelMarker>>,
+}
+
+impl From<&Channel> for PartialChannel {
+    fn from(channel: &Channel) -> Self {
+        Self {
+            id: channel.id,
+            name: channel.name.clone(),
+            kind: channel.kind,
+            position: channel.position,
+            parent_id: channel.parent_id,
+        }
+    }
+}
+
+impl From<Channel> for PartialChannel {
+    fn from(channel: Channel) -> Self {
+        Self {
+            id: channel.id,
+            name: channel.name,
+            kind: channel.kind,
+            position: channel.position,
+            parent_id: channel.parent_id,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PartialGuild {
     pub name: String,
     pub icon: Option<ImageHash>,
-    pub roles: Vec<Id<RoleMarker>>,
+    pub roles: Vec<PartialRole>,
+    pub channels: Vec<PartialChannel>,
+}
+
+impl PartialGuild {
+    pub fn sort(&mut self) {
+        self.roles.sort_by_key(|role| role.position);
+        self.channels.sort_by_key(|channel| channel.position);
+    }
 }
 
 impl Database {
+    pub async fn fetch_and_set_guild(
+        &self,
+        discord_http: &Client,
+        guild_id: Id<GuildMarker>,
+    ) -> Result<PartialGuild, Error> {
+        let guild = discord_http.guild(guild_id).await?.model().await?;
+        let channels = discord_http.guild_channels(guild_id).await?.model().await?;
+
+        let mut partial = PartialGuild {
+            name: guild.name,
+            icon: guild.icon,
+            roles: guild.roles.into_iter().map(PartialRole::from).collect(),
+            channels: channels.into_iter().map(PartialChannel::from).collect(),
+        };
+        partial.sort();
+
+        self.set_guild(guild_id, partial.clone()).await?;
+        Ok(partial)
+    }
+
     pub async fn set_guild(&self, id: Id<GuildMarker>, guild: PartialGuild) -> Result<(), Error> {
         let data = serde_json::to_string(&guild)?;
 

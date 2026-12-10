@@ -275,12 +275,15 @@ async fn get_target_member(
 }
 
 /// Get the highest role from array by checking positions in the sorted array of guild roles
-fn get_highest_role_pos(sorted_roles: &[Id<RoleMarker>], target_roles: &[Id<RoleMarker>]) -> usize {
+fn get_highest_role_pos(
+    sorted_roles: &[crate::database::guilds::PartialRole],
+    target_roles: &[Id<RoleMarker>],
+) -> usize {
     let mut target_role_index = 0;
     for role in target_roles {
         let position = sorted_roles
             .iter()
-            .position(|pos_role| pos_role == role)
+            .position(|pos_role| pos_role.id == *role)
             .unwrap_or(0);
         if target_role_index < position {
             target_role_index = position
