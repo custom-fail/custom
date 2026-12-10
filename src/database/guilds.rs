@@ -89,6 +89,7 @@ pub struct PartialGuild {
     pub name: String,
     pub icon: Option<ImageHash>,
     pub roles: Vec<PartialRole>,
+    pub rules_channel_id: Option<Id<ChannelMarker>>,
     pub channels: Vec<PartialChannel>,
 }
 
@@ -112,6 +113,7 @@ impl Database {
             name: guild.name,
             icon: guild.icon,
             roles: guild.roles.into_iter().map(PartialRole::from).collect(),
+            rules_channel_id: guild.rules_channel_id,
             channels: channels.into_iter().map(PartialChannel::from).collect(),
         };
         partial.sort();

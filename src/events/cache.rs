@@ -24,6 +24,7 @@ pub async fn on_guild_create(db: &Database, event: Guild) -> Result<(), ()> {
         name: event.name,
         icon: event.icon,
         roles: event.roles.into_iter().map(PartialRole::from).collect(),
+        rules_channel_id: event.rules_channel_id,
         channels: event
             .channels
             .into_iter()
@@ -49,6 +50,7 @@ pub async fn on_guild_update(
         name: event.0.name,
         icon: event.0.icon,
         roles: event.0.roles.into_iter().map(PartialRole::from).collect(),
+        rules_channel_id: event.0.rules_channel_id,
         channels,
     };
     partial.sort();
