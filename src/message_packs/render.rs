@@ -287,12 +287,7 @@ async fn render_option(
         return Ok(None);
     };
 
-    let content = render_string(template, data).await?;
-    if content == "!Skip" {
-        Ok(None)
-    } else {
-        Ok(Some(content))
-    }
+    render_text(template, data).await
 }
 
 impl Message {
@@ -435,25 +430,21 @@ impl MessageComponent {
                     })))
                 }
                 MessageComponent::TextDisplay { content } => {
-                    let rendered = render_string(content, data).await?;
-                    if rendered == "!Skip" {
-                        Ok(None)
-                    } else {
-                        Ok(Some(DiscordComponent::TextDisplay(TextDisplay {
+                    Ok(render_text(content, data).await?.map(|rendered| {
+                        DiscordComponent::TextDisplay(TextDisplay {
                             content: rendered,
                             id: None,
-                        })))
-                    }
+                        })
+                    }))
                 }
                 MessageComponent::Thumbnail {
                     url,
                     description,
                     spoiler,
                 } => {
-                    let url = render_string(url, data).await?;
-                    if url == "!Skip" {
+                    let Some(url) = render_text(url, data).await? else {
                         return Ok(None);
-                    }
+                    };
                     let description = render_option(description, data).await?;
                     Ok(Some(DiscordComponent::Thumbnail(Thumbnail {
                         description: description.map(Some),
@@ -471,10 +462,9 @@ impl MessageComponent {
                 MessageComponent::MediaGallery { items } => {
                     let mut rendered = Vec::with_capacity(items.len());
                     for item in items {
-                        let url = render_string(&item.url, data).await?;
-                        if url == "!Skip" {
+                        let Some(url) = render_text(&item.url, data).await? else {
                             continue;
-                        }
+                        };
                         let description = render_option(&item.description, data).await?;
                         rendered.push(MediaGalleryItem {
                             description,
@@ -498,10 +488,9 @@ impl MessageComponent {
                     }
                 }
                 MessageComponent::File { url, spoiler } => {
-                    let url = render_string(url, data).await?;
-                    if url == "!Skip" {
+                    let Some(url) = render_text(url, data).await? else {
                         return Ok(None);
-                    }
+                    };
                     Ok(Some(DiscordComponent::File(FileDisplay {
                         file: UnfurledMediaItem {
                             content_type: None,
@@ -535,7 +524,7 @@ impl ButtonTemplate {
     ) -> Result<Option<Button>, RenderError> {
         let label = render_option(&self.label, data).await?;
         let emoji = match &self.emoji {
-            Some(emoji) => Some(emoji.render(data).await?),
+            Some(emoji) => emoji.render(data).await?,
             None => None,
         };
         let template_disabled = match &self.disabled {
@@ -600,22 +589,27 @@ impl ButtonTemplate {
 }
 
 impl ButtonEmoji {
-    async fn render(&self, data: &TemplateContext<'_>) -> Result<EmojiReactionType, RenderError> {
+    async fn render(
+        &self,
+        data: &TemplateContext<'_>,
+    ) -> Result<Option<EmojiReactionType>, RenderError> {
         match self {
-            ButtonEmoji::Unicode(name) => Ok(EmojiReactionType::Unicode {
-                name: render_string(name, data).await?,
-            }),
+            ButtonEmoji::Unicode(name) => Ok(render_text(name, data)
+                .await?
+                .map(|name| EmojiReactionType::Unicode { name })),
             ButtonEmoji::Custom { id, name, animated } => {
-                let rendered_id = render_string(id, data).await?;
+                let Some(rendered_id) = render_text(id, data).await? else {
+                    return Ok(None);
+                };
                 let parsed_id = rendered_id
                     .trim()
                     .parse::<u64>()
                     .map_err(|_| RenderError(RenderErrorKind::InvalidEmojiId(rendered_id)))?;
-                Ok(EmojiReactionType::Custom {
+                Ok(Some(EmojiReactionType::Custom {
                     animated: *animated,
                     id: Id::new(parsed_id),
                     name: render_option(name, data).await?,
-                })
+                }))
             }
         }
     }
@@ -625,20 +619,18 @@ impl Embed {
     async fn render(&self, data: &TemplateContext<'_>) -> Result<DiscordEmbed, RenderError> {
         let mut fields = Vec::with_capacity(self.fields.len());
         for field in &self.fields {
-            let rendered = field.render(data).await?;
-            if rendered.name == "!SkipAll" || rendered.value == "!SkipAll" {
-                continue;
+            if let Some(rendered) = field.render(data).await? {
+                fields.push(rendered);
             }
-            fields.push(rendered);
         }
 
         let author = match &self.author {
-            Some(author) => Some(author.render(data).await?.into()),
+            Some(author) => author.render(data).await?.map(Into::into),
             None => None,
         };
 
         let footer = match &self.footer {
-            Some(footer) => Some(footer.render(data).await?.into()),
+            Some(footer) => footer.render(data).await?.map(Into::into),
             None => None,
         };
 
@@ -698,44 +690,56 @@ impl Embed {
 }
 
 impl TextIcon {
-    async fn render(&self, data: &TemplateContext<'_>) -> Result<TextIcon, RenderError> {
-        Ok(TextIcon {
-            text: render_string(&self.text, data).await?,
+    async fn render(&self, data: &TemplateContext<'_>) -> Result<Option<TextIcon>, RenderError> {
+        let Some(text) = render_text(&self.text, data).await? else {
+            return Ok(None);
+        };
+        Ok(Some(TextIcon {
+            text,
             icon_url: render_option(&self.icon_url, data).await?,
-        })
+        }))
     }
 }
 
 impl EmbedField {
-    async fn render(&self, data: &TemplateContext<'_>) -> Result<DiscordEmbedField, RenderError> {
+    async fn render(
+        &self,
+        data: &TemplateContext<'_>,
+    ) -> Result<Option<DiscordEmbedField>, RenderError> {
+        let Some(name) = render_text(&self.name, data).await? else {
+            return Ok(None);
+        };
+        let Some(value) = render_text(&self.value, data).await? else {
+            return Ok(None);
+        };
         let inline = match &self.inline {
             Some(inline_template) => render_bool(inline_template, data).await?,
             None => false,
         };
 
-        Ok(DiscordEmbedField {
+        Ok(Some(DiscordEmbedField {
             inline,
-            name: render_string(&self.name, data).await?,
-            value: render_string(&self.value, data).await?,
-        })
+            name,
+            value,
+        }))
     }
 }
 
-async fn render_string(
+async fn render_text(
     content: &str,
     context: &TemplateContext<'_>,
-) -> Result<String, RenderError> {
+) -> Result<Option<String>, RenderError> {
     if !content.contains("{{") {
-        return Ok(content.to_string());
+        return Ok(Some(content.to_string()));
     }
 
     match message_template::run(content, Some(context))
         .await
         .map_err(|err| RenderError(RenderErrorKind::Template(err)))?
     {
-        ExecutionResult::Template(output) => Ok(output),
-        ExecutionResult::Value(Value::Null) => Ok("!Skip".to_string()),
-        ExecutionResult::Value(value) => Ok(value.to_string()),
+        ExecutionResult::Template(output) => Ok(Some(output)),
+        ExecutionResult::Value(Value::Null) => Ok(None),
+        ExecutionResult::Value(value) => Ok(Some(value.to_string())),
     }
 }
 

@@ -66,11 +66,11 @@ You are **{{ userPosition + 1 }}** with **{{ userScore }}** messages
 
 [["commands.top.me".components.components]]
 type = "text-display"
-content = "{{ if userAfter }}**{{ userAfter }}** messages to beat next user{{ else }}!Skip{{ end }}"
+content = "{{ if !userAfter }}{{ return }}{{ end }}**{{ userAfter }}** messages to beat next user"
 
 [["commands.top.me".components.components]]
 type = "text-display"
-content = "{{ if userBefore }}**{{ userBefore }}** messages for user before (to you){{ else }}!Skip{{ end }}"
+content = "{{ if !userBefore }}{{ return }}{{ end }}**{{ userBefore }}** messages for user before (to you)"
 
 ["commands.case.details"]
 
@@ -89,27 +89,27 @@ author = { text = "{{ target.name }}", icon_url = "{{ target.avatar }}" }
 footer = { text = "{{ footer }}" }
 
 ["commands.warn"]
-content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
 ephemeral = true
 
 ["commands.mute"]
-content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
 ephemeral = true
 
 ["commands.timeout"]
-content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
 ephemeral = true
 
 ["commands.kick"]
-content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
 ephemeral = true
 
 ["commands.ban"]
-content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
 ephemeral = true
 
 ["commands.moderation.execute"]
-content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
 ephemeral = true
 
 [["case.non-server".embeds]]
