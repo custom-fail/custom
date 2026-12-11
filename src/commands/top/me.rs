@@ -1,8 +1,8 @@
-use crate::assets::MessageKey;
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::extract;
+use crate::message_packs::MessageKey;
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use message_template::context;
@@ -108,7 +108,7 @@ pub async fn run(
 
     Ok((
         config
-            .assets
+            .message_packs
             .render_message(MessageKey::CommandsTopMe, move || {
                 context! {
                     "user": {

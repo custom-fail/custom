@@ -1,8 +1,8 @@
-use crate::assets::MessageKey;
-use crate::assets::render::append_rendered_message;
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
+use crate::message_packs::MessageKey;
+use crate::message_packs::render::append_rendered_message;
 use crate::models::config::GuildConfig;
 use crate::{get_option, get_required_option};
 use message_template::context;
@@ -35,7 +35,7 @@ pub async fn run(
     let embed_case_data = case_data.clone();
     let embed_moderator = moderator.clone();
     let case_message = config
-        .assets
+        .message_packs
         .render_message(MessageKey::CaseModerationLog, move || {
             context! {
                 "case": embed_case_data,
@@ -45,7 +45,7 @@ pub async fn run(
         .await?;
 
     let mut response = config
-        .assets
+        .message_packs
         .render_message(MessageKey::CommandsCaseRemove, move || {
             context! {
                 "case": case_data,

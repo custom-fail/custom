@@ -1,4 +1,4 @@
-use crate::assets::GuildAssets;
+use crate::message_packs::GuildMessagePacks;
 use crate::models::config::activity::Top;
 use crate::models::config::commands::Commands;
 use crate::models::config::moderation::Moderation;
@@ -18,7 +18,7 @@ pub struct GuildConfig {
     pub guild_id: Id<GuildMarker>,
     pub application_id: Option<Id<ApplicationMarker>>,
     #[serde(default)]
-    pub assets: GuildAssets,
+    pub message_packs: GuildMessagePacks,
     pub enabled_commands: Commands,
     pub moderation: Option<Moderation>,
     pub premium: bool,
@@ -30,7 +30,7 @@ impl GuildConfig {
         Self {
             guild_id,
             application_id: None,
-            assets: GuildAssets::default(),
+            message_packs: GuildMessagePacks::default(),
             enabled_commands: Default::default(),
             moderation: None,
             premium: false,

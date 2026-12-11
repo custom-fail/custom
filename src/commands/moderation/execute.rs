@@ -1,9 +1,9 @@
-use crate::assets::MessageKey;
-use crate::assets::render::append_rendered_message;
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::database::Database;
+use crate::message_packs::MessageKey;
+use crate::message_packs::render::append_rendered_message;
 use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
 use crate::models::config::moderation::MuteMode;
@@ -174,7 +174,7 @@ pub async fn run(
     let log_case_data = case_data.clone();
     let log_moderator = moderator.clone();
     let case_message = config
-        .assets
+        .message_packs
         .render_message(MessageKey::CaseModerationLog, move || {
             context! {
                 "case": log_case_data,
@@ -187,7 +187,7 @@ pub async fn run(
         let guild_data = case.fetch_guild_template_data(&context.db).await?;
         let dm_case_data = case_data.clone();
         let dm_message = config
-            .assets
+            .message_packs
             .render_message(MessageKey::CaseNonServer, move || {
                 context! {
                     "case": dm_case_data,
@@ -216,13 +216,13 @@ pub async fn run(
     let action_status = format!("{result_action:?}");
     let case_status = format!("{result_case:?}");
 
-    let asset_key = MessageKey::from_moderation_command(&interaction.command_text)
-        .filter(|&key| config.assets.has_message(key))
+    let message_key = MessageKey::from_moderation_command(&interaction.command_text)
+        .filter(|&key| config.message_packs.has_message(key))
         .unwrap_or(MessageKey::CommandsModerationExecute);
 
     let mut response = config
-        .assets
-        .render_message(asset_key, move || {
+        .message_packs
+        .render_message(message_key, move || {
             context! {
                 "case": case_data,
                 "moderator": moderator,

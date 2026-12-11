@@ -26,7 +26,7 @@ use twilight_model::{
 };
 
 use super::{
-    AssetsManager, GuildAssets, MessageKey,
+    GuildMessagePacks, MessageKey, MessagePacksManager,
     message::{
         ButtonEmoji, ButtonStyleTemplate, ButtonTemplate, Embed, EmbedField, Message,
         MessageComponent, TextIcon,
@@ -52,7 +52,7 @@ impl fmt::Display for RenderError {
         match &self.0 {
             RenderErrorKind::Template(err) => write!(f, "{err}"),
             RenderErrorKind::InvalidMessage(name) => {
-                write!(f, "Cannot find matching message asset for {name}")
+                write!(f, "Cannot find matching message for {name}")
             }
             RenderErrorKind::BoolConversion(output) => {
                 write!(f, "{output} while converting to boolean")
@@ -184,13 +184,13 @@ pub fn append_rendered_message(
     }
 }
 
-impl AssetsManager {
+impl MessagePacksManager {
     fn get_message<'a>(
         &'a self,
-        guild_assets: &GuildAssets,
+        guild_packs: &GuildMessagePacks,
         key: MessageKey,
     ) -> Option<&'a Message> {
-        guild_assets
+        guild_packs
             .0
             .iter()
             .filter(|entry| entry.contains(key))
@@ -198,13 +198,13 @@ impl AssetsManager {
             .or_else(|| self.default.get(&key))
     }
 
-    pub fn has_message(&self, guild_assets: &GuildAssets, key: MessageKey) -> bool {
-        self.get_message(guild_assets, key).is_some()
+    pub fn has_message(&self, guild_packs: &GuildMessagePacks, key: MessageKey) -> bool {
+        self.get_message(guild_packs, key).is_some()
     }
 
     pub async fn render_message<F>(
         &'static self,
-        guild_assets: &GuildAssets,
+        guild_packs: &GuildMessagePacks,
         key: MessageKey,
         build_context: F,
     ) -> Result<InteractionResponseData, RenderError>
@@ -212,7 +212,7 @@ impl AssetsManager {
         F: FnOnce() -> TemplateContext<'static> + Send + 'static,
     {
         self.render_message_with_bindings(
-            guild_assets,
+            guild_packs,
             key,
             ComponentBindings::default(),
             build_context,
@@ -222,7 +222,7 @@ impl AssetsManager {
 
     pub async fn render_message_with_bindings<F>(
         &'static self,
-        guild_assets: &GuildAssets,
+        guild_packs: &GuildMessagePacks,
         key: MessageKey,
         bindings: ComponentBindings,
         build_context: F,
@@ -231,7 +231,7 @@ impl AssetsManager {
         F: FnOnce() -> TemplateContext<'static> + Send + 'static,
     {
         let message = self
-            .get_message(guild_assets, key)
+            .get_message(guild_packs, key)
             .ok_or(RenderError(RenderErrorKind::InvalidMessage(key)))?;
 
         let handle = Handle::current();
@@ -246,9 +246,9 @@ impl AssetsManager {
     }
 }
 
-impl GuildAssets {
+impl GuildMessagePacks {
     pub fn has_message(&self, key: MessageKey) -> bool {
-        AssetsManager::global().has_message(self, key)
+        MessagePacksManager::global().has_message(self, key)
     }
 
     pub async fn render_message<F>(
@@ -259,7 +259,7 @@ impl GuildAssets {
     where
         F: FnOnce() -> TemplateContext<'static> + Send + 'static,
     {
-        AssetsManager::global()
+        MessagePacksManager::global()
             .render_message(self, key, build_context)
             .await
     }
@@ -273,7 +273,7 @@ impl GuildAssets {
     where
         F: FnOnce() -> TemplateContext<'static> + Send + 'static,
     {
-        AssetsManager::global()
+        MessagePacksManager::global()
             .render_message_with_bindings(self, key, bindings, build_context)
             .await
     }

@@ -1,7 +1,7 @@
-use crate::assets::MessageKey;
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
+use crate::message_packs::MessageKey;
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{get_option, get_required_option};
@@ -124,7 +124,7 @@ pub async fn run(
     let amount = *amount;
     Ok((
         config
-            .assets
+            .message_packs
             .render_message(MessageKey::CommandsClear, move || {
                 context! {
                     "amount": amount,

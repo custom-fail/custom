@@ -1,8 +1,8 @@
-use crate::assets::MessageKey;
-use crate::assets::render::ComponentBindings;
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
+use crate::message_packs::MessageKey;
+use crate::message_packs::render::ComponentBindings;
 use crate::models::config::GuildConfig;
 use crate::utils::avatars::get_avatar_url;
 use crate::utils::errors::Error;
@@ -151,7 +151,7 @@ pub async fn run(
     let bindings = ComponentBindings::new().slot("pagination", pagination_row.clone());
 
     let mut response = config
-        .assets
+        .message_packs
         .render_message_with_bindings(MessageKey::CommandsCaseList, bindings, move || {
             context! {
                 "target": {

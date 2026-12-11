@@ -89,8 +89,8 @@ impl From<twilight_validate::command::CommandValidationError> for Error {
     }
 }
 
-impl From<crate::assets::render::RenderError> for Error {
-    fn from(error: crate::assets::render::RenderError) -> Self {
+impl From<crate::message_packs::render::RenderError> for Error {
+    fn from(error: crate::message_packs::render::RenderError) -> Self {
         Self::Debug(vec![error.to_string()])
     }
 }

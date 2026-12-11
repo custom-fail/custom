@@ -1,10 +1,10 @@
-pub mod assets;
 pub mod cases;
 #[cfg(any(feature = "tasks", feature = "custom-clients"))]
 pub mod clients;
 pub mod commands;
 pub mod configs;
 pub mod guilds;
+pub mod message_packs;
 pub mod scoreboards;
 pub mod tasks;
 
@@ -136,7 +136,7 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             guild_id INTEGER PRIMARY KEY,
             bitfield TEXT NOT NULL
         )",
-        "CREATE TABLE IF NOT EXISTS assets (
+        "CREATE TABLE IF NOT EXISTS message_packs (
             name TEXT PRIMARY KEY,
             data TEXT NOT NULL
         )",
@@ -201,7 +201,7 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             guild_id BIGINT PRIMARY KEY,
             bitfield TEXT NOT NULL
         )",
-        "CREATE TABLE IF NOT EXISTS assets (
+        "CREATE TABLE IF NOT EXISTS message_packs (
             name TEXT PRIMARY KEY,
             data TEXT NOT NULL
         )",

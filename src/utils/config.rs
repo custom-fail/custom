@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use twilight_model::id::Id;
 
-use crate::assets::GuildAssets;
+use crate::message_packs::GuildMessagePacks;
 use crate::models::config::commands::Commands;
 use crate::models::config::{
     GuildConfig,
@@ -24,7 +24,7 @@ pub fn create_debug_config() -> GuildConfig {
     GuildConfig {
         guild_id: Id::new(759848600833490945),
         application_id: None,
-        assets: GuildAssets::default(),
+        message_packs: GuildMessagePacks::default(),
         enabled_commands: Commands {
             case_details: true,
             case_edit: true,
