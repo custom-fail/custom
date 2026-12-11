@@ -5,7 +5,7 @@ use twilight_model::id::Id;
 use crate::models::config::commands::Commands;
 use crate::models::config::{
     GuildConfig,
-    activity::{Levels, Top},
+    activity::Top,
     automod::{
         AutoModeration, AutoModerationRule,
         actions::{
@@ -93,11 +93,6 @@ pub fn create_debug_config() -> GuildConfig {
             context_menu: true,
         }),
         premium: true,
-        levels: Some(Levels {
-            xp_timeout: 30,
-            xp_min: 5,
-            xp_max: 5,
-        }),
         top: Some(Top {
             week: true,
             day: true,
