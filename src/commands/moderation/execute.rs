@@ -1,3 +1,4 @@
+use crate::assets::render::append_rendered_message;
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
@@ -13,14 +14,14 @@ use crate::utils::uppercase::FirstLetterToUpperCase;
 use crate::{extract, get_option, get_required_option};
 use chrono::Utc;
 use humantime::Duration;
+use message_template::context;
 use std::str::FromStr;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_http::error::ErrorType;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
-use twilight_model::channel::message::MessageFlags;
 use twilight_model::guild::{Member, PartialMember};
-use twilight_model::http::interaction::{InteractionResponseData, InteractionResponseType};
+use twilight_model::http::interaction::InteractionResponseType;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GenericMarker, GuildMarker, RoleMarker, UserMarker};
 use twilight_model::util::datetime::Timestamp;
@@ -166,46 +167,80 @@ pub async fn run(
         _ => None,
     };
 
-    let case_embed = case.to_embed(discord_http.to_owned()).await?;
+    let case_data = case.to_template_data();
+    let moderator = case.fetch_moderator_template_data(&discord_http).await;
+
+    let log_case_data = case_data.clone();
+    let log_moderator = moderator.clone();
+    let case_message = config
+        .assets
+        .render_message(&context.assets, "case.moderation-log", move || {
+            context! {
+                "case": log_case_data,
+                "moderator": log_moderator,
+            }
+        })
+        .await?;
+
+    let dm_case = if moderation_config.dm_case {
+        let guild_data = case.fetch_guild_template_data(&context.db).await?;
+        let dm_case_data = case_data.clone();
+        let dm_message = config
+            .assets
+            .render_message(&context.assets, "case.non-server", move || {
+                context! {
+                    "case": dm_case_data,
+                    "guild": guild_data,
+                }
+            })
+            .await?;
+        Some((target_id, dm_message))
+    } else {
+        None
+    };
 
     let result_case = context
         .db
         .create_case(
             discord_http.to_owned(),
             case,
-            case_embed.to_owned(),
-            if moderation_config.dm_case {
-                Some(target_id)
-            } else {
-                None
-            },
+            case_message.clone(),
+            dm_case,
             moderation_config.logs_channel,
         )
         .await
         .err();
 
-    Ok((
-        InteractionResponseData {
-            allowed_mentions: None,
-            attachments: None,
-            choices: None,
-            components: None,
-            content: if result_action.is_some() || result_case.is_some() {
-                Some(format!(
-                    "Action status: {result_action:?}\nCase status: {result_case:?}"
-                ))
-            } else {
-                None
-            },
-            custom_id: None,
-            embeds: Some(vec![case_embed]),
-            flags: Some(MessageFlags::EPHEMERAL),
-            title: None,
-            tts: None,
-            poll: None,
-        },
-        None,
-    ))
+    let has_error = result_action.is_some() || result_case.is_some();
+    let action_status = format!("{result_action:?}");
+    let case_status = format!("{result_case:?}");
+
+    let command_asset = format!("commands.{}", interaction.command_text);
+    let asset_key = if config
+        .assets
+        .has_message(&context.assets, &command_asset)
+        .await
+    {
+        command_asset.as_str()
+    } else {
+        "commands.moderation.execute"
+    };
+
+    let mut response = config
+        .assets
+        .render_message(&context.assets, asset_key, move || {
+            context! {
+                "case": case_data,
+                "moderator": moderator,
+                "hasError": has_error,
+                "actionStatus": action_status,
+                "caseStatus": case_status,
+            }
+        })
+        .await?;
+    append_rendered_message(&mut response, case_message);
+
+    Ok((response, None))
 }
 
 /// Return true when the duration is correct

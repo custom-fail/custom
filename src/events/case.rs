@@ -5,6 +5,7 @@ use twilight_model::guild::audit_log::{AuditLogChange, AuditLogEventType};
 use twilight_util::snowflake::Snowflake;
 use crate::context::Context;
 use crate::models::case::{Case, CaseActionType};
+use message_template::context;
 
 pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>, context: Arc<Context>) -> Result<(), ()> {
     let action_type = match event.action_type {
@@ -56,15 +57,52 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
         index: count as u16
     };
 
-    let embed = case.to_embed(discord_http.clone()).await.map_err(|_| ())?;
+    let case_data = case.to_template_data();
+    let moderator_data = case.fetch_moderator_template_data(&discord_http).await;
 
-    context.db.create_case(
-        discord_http.clone(),
-        case,
-        embed,
-        if moderation_config.dm_case { Some(target_id.cast()) } else { None },
-        moderation_config.logs_channel
-    ).await.map_err(|_| ())?;
+    let log_case_data = case_data.clone();
+    let case_message = guild_config
+        .assets
+        .render_message(&context.assets, "case.moderation-log", move || {
+            context! {
+                "case": log_case_data,
+                "moderator": moderator_data,
+            }
+        })
+        .await
+        .map_err(|_| ())?;
+
+    let dm_case = if moderation_config.dm_case {
+        let guild_data = case
+            .fetch_guild_template_data(&context.db)
+            .await
+            .map_err(|_| ())?;
+        let dm_message = guild_config
+            .assets
+            .render_message(&context.assets, "case.non-server", move || {
+                context! {
+                    "case": case_data,
+                    "guild": guild_data,
+                }
+            })
+            .await
+            .map_err(|_| ())?;
+        Some((target_id.cast(), dm_message))
+    } else {
+        None
+    };
+
+    context
+        .db
+        .create_case(
+            discord_http.clone(),
+            case,
+            case_message,
+            dm_case,
+            moderation_config.logs_channel,
+        )
+        .await
+        .map_err(|_| ())?;
 
     Ok(())
 }

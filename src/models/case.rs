@@ -3,15 +3,11 @@ use crate::utils::avatars::{DEFAULT_AVATAR, get_avatar_url, get_guild_icon_url};
 use crate::utils::errors::Error;
 use humantime::format_duration;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 use std::time::Duration as StdDuration;
 use twilight_http::Client;
-use twilight_model::channel::message::Embed;
-use twilight_model::channel::message::embed::{EmbedAuthor, EmbedField, EmbedFooter};
+use twilight_model::channel::message::embed::EmbedField;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
-use twilight_model::util::Timestamp;
-use twilight_model::util::datetime::TimestampParseError;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Case {
@@ -69,102 +65,95 @@ impl From<CaseActionType> for u8 {
     }
 }
 
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseTemplateData {
+    pub index: u16,
+    pub guild_id: Id<GuildMarker>,
+    pub member_id: Id<UserMarker>,
+    pub moderator_id: Id<UserMarker>,
+    pub action: String,
+    pub reason: String,
+    pub duration: Option<String>,
+    pub created_at: i64,
+    pub created_at_secs: i64,
+    pub removed: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ModeratorTemplateData {
+    pub id: Id<UserMarker>,
+    pub name: String,
+    pub avatar: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct GuildTemplateData {
+    pub id: Id<GuildMarker>,
+    pub name: String,
+    pub icon: String,
+}
+
 impl Case {
-    pub async fn to_dm_embed(&self, db: &Database) -> Result<Embed, Error> {
-        let guild = db.get_guild(self.guild_id).await?;
-        let guild_icon_url = get_guild_icon_url(guild.icon, self.guild_id);
-
-        let author = EmbedAuthor {
-            icon_url: Some(guild_icon_url),
-            name: guild.name,
-            proxy_icon_url: None,
-            url: None,
-        };
-
-        let mut embed = self.to_empty_embed(false, true).map_err(Error::from)?;
-        embed.author = Some(author);
-        Ok(embed)
+    pub fn to_template_data(&self) -> CaseTemplateData {
+        CaseTemplateData {
+            index: self.index,
+            guild_id: self.guild_id,
+            member_id: self.member_id,
+            moderator_id: self.moderator_id,
+            action: format!("{:?}", self.action),
+            reason: self.reason.clone().unwrap_or_else(|| "None".to_string()),
+            duration: self.duration.map(|duration| {
+                format_duration(StdDuration::from_secs(duration as u64)).to_string()
+            }),
+            created_at: self.created_at,
+            created_at_secs: self.created_at / 1000,
+            removed: self.removed,
+        }
     }
 
-    pub async fn to_embed(&self, discord_http: Arc<Client>) -> Result<Embed, Error> {
+    pub async fn fetch_guild_template_data(
+        &self,
+        db: &Database,
+    ) -> Result<GuildTemplateData, Error> {
+        let guild = db.get_guild(self.guild_id).await?;
+        let icon = get_guild_icon_url(guild.icon, self.guild_id);
+        Ok(GuildTemplateData {
+            id: self.guild_id,
+            name: guild.name,
+            icon,
+        })
+    }
+
+    pub async fn fetch_moderator_template_data(
+        &self,
+        discord_http: &Client,
+    ) -> ModeratorTemplateData {
         let moderator = match discord_http.user(self.moderator_id).await {
             Ok(moderator) => moderator.model().await.ok(),
             Err(_) => None,
         };
 
-        let embed_author = moderator
-            .map(|moderator| {
-                let avatar = get_avatar_url(moderator.avatar, moderator.id);
-                EmbedAuthor {
-                    icon_url: Some(avatar),
-                    name: format!(
-                        "{}#{} {}",
+        moderator
+            .map(|moderator| ModeratorTemplateData {
+                id: moderator.id,
+                name: if moderator.discriminator == 0 {
+                    format!("{} {}", moderator.name, moderator.id)
+                } else {
+                    format!(
+                        "{}#{:04} {}",
                         moderator.name, moderator.discriminator, moderator.id
-                    ),
-                    proxy_icon_url: None,
-                    url: None,
-                }
+                    )
+                },
+                avatar: get_avatar_url(moderator.avatar, moderator.id),
             })
-            .unwrap_or(EmbedAuthor {
-                icon_url: Some(DEFAULT_AVATAR.to_string()),
+            .unwrap_or_else(|| ModeratorTemplateData {
+                id: self.moderator_id,
                 name: "Unknown#0000".to_string(),
-                proxy_icon_url: Some(DEFAULT_AVATAR.to_string()),
-                url: None,
-            });
-
-        let mut embed = self.to_empty_embed(true, false).map_err(Error::from)?;
-        embed.author = Some(embed_author);
-        Ok(embed)
-    }
-
-    pub fn to_empty_embed(
-        &self,
-        member: bool,
-        moderator: bool,
-    ) -> Result<Embed, TimestampParseError> {
-        let timestamp = Timestamp::from_secs(self.created_at / 1000)?;
-
-        let mut description = format!(
-            "Action:** {:?}{}\n**Reason:** {}",
-            self.action,
-            self.duration
-                .map(|duration| format!(
-                    "\n**Duration:** {}",
-                    format_duration(StdDuration::from_secs(duration as u64))
-                ))
-                .unwrap_or_else(|| "".to_string()),
-            self.reason.to_owned().unwrap_or_else(|| "None".to_string())
-        );
-
-        if moderator {
-            description.insert_str(0, &*format!("**Moderator:** <@{}>**\n", self.moderator_id))
-        }
-        if member {
-            description.insert_str(0, &*format!("**Member:** <@{}>**\n", self.member_id));
-        }
-
-        let footer = EmbedFooter {
-            icon_url: None,
-            proxy_icon_url: None,
-            text: format!("Case #{}", self.index),
-        };
-
-        Ok(Embed {
-            author: None,
-            color: None,
-            description: Some(description),
-            fields: vec![],
-            flags: None,
-            footer: Some(footer),
-            image: None,
-            kind: "".to_string(),
-            provider: None,
-            thumbnail: None,
-            timestamp: Some(timestamp),
-            title: None,
-            url: None,
-            video: None,
-        })
+                avatar: DEFAULT_AVATAR.to_string(),
+            })
     }
 
     pub fn to_field(&self) -> EmbedField {

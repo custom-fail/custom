@@ -3,7 +3,8 @@ use crate::models::case::{Case, CaseActionType};
 use crate::utils::errors::Error;
 use sqlx::Row;
 use std::sync::Arc;
-use twilight_model::channel::message::Embed;
+use twilight_model::channel::message::MessageFlags;
+use twilight_model::http::interaction::InteractionResponseData;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
 
@@ -36,13 +37,46 @@ fn row_to_case(row: DbRow) -> Result<Case, sqlx::Error> {
     })
 }
 
+async fn send_rendered_message(
+    discord_http: &twilight_http::Client,
+    channel_id: Id<ChannelMarker>,
+    message: &InteractionResponseData,
+) -> Result<(), Error> {
+    let mut request = discord_http.create_message(channel_id);
+
+    if let Some(flags) = message.flags {
+        let channel_flags = flags - MessageFlags::EPHEMERAL;
+        if !channel_flags.is_empty() {
+            request = request.flags(channel_flags);
+        }
+    }
+    if let Some(content) = &message.content {
+        request = request.content(content);
+    }
+    if let Some(embeds) = &message.embeds {
+        request = request.embeds(embeds);
+    }
+    if let Some(components) = &message.components {
+        request = request.components(components);
+    }
+
+    request
+        .await
+        .map_err(Error::from)?
+        .model()
+        .await
+        .map_err(Error::from)?;
+
+    Ok(())
+}
+
 impl Database {
     pub async fn create_case(
         &self,
         discord_http: Arc<twilight_http::Client>,
         case: Case,
-        case_embed: Embed,
-        dm_case: Option<Id<UserMarker>>,
+        case_message: InteractionResponseData,
+        dm_case: Option<(Id<UserMarker>, InteractionResponseData)>,
         logs: Option<Id<ChannelMarker>>,
     ) -> Result<(), Error> {
         let action: u8 = case.action.clone().into();
@@ -64,17 +98,10 @@ impl Database {
         .await?;
 
         if let Some(channel_id) = logs {
-            discord_http
-                .create_message(channel_id)
-                .embeds(&[case_embed.clone()])
-                .await
-                .map_err(Error::from)?
-                .model()
-                .await
-                .map_err(Error::from)?;
+            send_rendered_message(&discord_http, channel_id, &case_message).await?;
         }
 
-        if let Some(member_id) = dm_case {
+        if let Some((member_id, dm_message)) = dm_case {
             let channel = discord_http
                 .create_private_channel(member_id)
                 .await
@@ -82,15 +109,7 @@ impl Database {
                 .model()
                 .await
                 .map_err(Error::from)?;
-            let embed = case.to_dm_embed(self).await?;
-            discord_http
-                .create_message(channel.id)
-                .embeds(&[embed])
-                .await
-                .map_err(Error::from)?
-                .model()
-                .await
-                .map_err(Error::from)?;
+            send_rendered_message(&discord_http, channel.id, &dm_message).await?;
         }
 
         Ok(())

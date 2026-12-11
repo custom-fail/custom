@@ -1,0 +1,133 @@
+["commands.setup"]
+ephemeral = true
+
+[["commands.setup".components]]
+type = "container"
+
+[["commands.setup".components.components]]
+type = "text-display"
+content = """
+### Server setup incomplete
+The server setup is not completed yet or commands are not synced.
+"""
+
+[["commands.setup".components.components]]
+type = "separator"
+
+[["commands.setup".components.components]]
+type = "action-row"
+components = [
+  { type = "button", style = "link", label = "Complete Setup", url = "https://custom.fail/setup?guild={{ guildId }}" },
+  { type = "button", style = "link", label = "Sync Commands", url = "https://custom.fail/servers/{{ guildId }}" },
+]
+
+["commands.clear"]
+ephemeral = true
+
+[["commands.clear".components]]
+type = "container"
+
+[["commands.clear".components.components]]
+type = "text-display"
+content = "Successfully cleared **{{ cleared }}** from **{{ amount }}** messages"
+
+[["commands.top.all".components]]
+type = "container"
+
+[["commands.top.all".components.components]]
+type = "text-display"
+content = "### Top {{ weekOrDay }} users"
+
+[["commands.top.all".components.components]]
+type = "separator"
+
+[["commands.top.all".components.components]]
+type = "text-display"
+content = """
+{{ for rank in leaderboard }}{{ rank.emote }} > <@{{ rank.userId }}> ({{ rank.score }})
+{{ end }}"""
+
+[["commands.top.me".components]]
+type = "container"
+
+[["commands.top.me".components.components]]
+type = "text-display"
+content = "### Top of the {{ weekOrDay }} for {{ user.tag }}"
+
+[["commands.top.me".components.components]]
+type = "separator"
+
+[["commands.top.me".components.components]]
+type = "text-display"
+content = """
+You are **{{ userPosition + 1 }}** with **{{ userScore }}** messages
+
+{{ for rank in leaderboard }}{{ rank.summary + "\n" }}{{ end }}"""
+
+[["commands.top.me".components.components]]
+type = "text-display"
+content = "{{ if userAfter }}**{{ userAfter }}** messages to beat next user{{ else }}!Skip{{ end }}"
+
+[["commands.top.me".components.components]]
+type = "text-display"
+content = "{{ if userBefore }}**{{ userBefore }}** messages for user before (to you){{ else }}!Skip{{ end }}"
+
+["commands.case.details"]
+
+["commands.case.last"]
+
+["commands.case.edit"]
+content = "**Case updated**"
+ephemeral = true
+
+["commands.case.remove"]
+content = "**Removed case**"
+ephemeral = true
+
+[["commands.case.list".embeds]]
+author = { text = "{{ target.name }}", icon_url = "{{ target.avatar }}" }
+footer = { text = "{{ footer }}" }
+
+["commands.warn"]
+content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+ephemeral = true
+
+["commands.mute"]
+content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+ephemeral = true
+
+["commands.timeout"]
+content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+ephemeral = true
+
+["commands.kick"]
+content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+ephemeral = true
+
+["commands.ban"]
+content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+ephemeral = true
+
+["commands.moderation.execute"]
+content = "{{ if hasError }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}{{ else }}!Skip{{ end }}"
+ephemeral = true
+
+[["case.non-server".embeds]]
+description = """
+**Moderator:** <@{{ case.moderatorId }}>
+**Action:** {{ case.action }}{{ if case.duration }}
+**Duration:** {{ case.duration }}{{ end }}
+**Reason:** {{ case.reason }}"""
+author = { text = "{{ guild.name }}", icon_url = "{{ guild.icon }}" }
+footer = { text = "Case #{{ case.index }}" }
+timestamp = "{{ case.createdAtSecs }}"
+
+[["case.moderation-log".embeds]]
+description = """
+**Member:** <@{{ case.memberId }}>
+**Action:** {{ case.action }}{{ if case.duration }}
+**Duration:** {{ case.duration }}{{ end }}
+**Reason:** {{ case.reason }}"""
+author = { text = "{{ moderator.name }}", icon_url = "{{ moderator.avatar }}" }
+footer = { text = "Case #{{ case.index }}" }
+timestamp = "{{ case.createdAtSecs }}"

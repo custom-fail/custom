@@ -3,18 +3,28 @@ use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::extract;
 use crate::models::config::GuildConfig;
-use crate::utils::embeds::EmbedBuilder;
 use crate::utils::errors::Error;
+use message_template::context;
+use serde::Serialize;
 use std::sync::Arc;
 use twilight_http::Client;
 
 const PLACES_EMOTES: [&str; 3] = [":first_place:", ":second_place:", ":third_place:"];
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LeaderboardEntry {
+    place: usize,
+    emote: &'static str,
+    user_id: String,
+    score: u32,
+}
+
 pub async fn run(
     interaction: InteractionContext,
     context: Arc<Context>,
     _: Arc<Client>,
-    _: GuildConfig,
+    config: GuildConfig,
 ) -> ResponseData {
     extract!(interaction.orginal, guild_id);
 
@@ -27,25 +37,30 @@ pub async fn run(
         return Err(Error::from("Invalid command"));
     }
 
-    let leaderboard = context
+    let leaderboard: Vec<LeaderboardEntry> = context
         .db
         .get_all(format!("top_{week_or_day}.{guild_id}"), 3)
-        .await?;
-
-    let leaderboard_string = leaderboard
-        .iter()
+        .await?
+        .into_iter()
         .enumerate()
-        .map(|(index, (user_id, messages))| -> String {
-            format!("{} > <@{user_id}> ({messages})", PLACES_EMOTES[index])
+        .map(|(index, (user_id, score))| LeaderboardEntry {
+            place: index + 1,
+            emote: PLACES_EMOTES.get(index).copied().unwrap_or(""),
+            user_id,
+            score,
         })
-        .collect::<Vec<String>>()
-        .join("\n");
+        .collect();
 
     Ok((
-        EmbedBuilder::new()
-            .title(format!("Top {week_or_day} users"))
-            .description(leaderboard_string)
-            .to_interaction_response_data(false),
+        config
+            .assets
+            .render_message(&context.assets, "commands.top.all", move || {
+                context! {
+                    "leaderboard": leaderboard,
+                    "weekOrDay": week_or_day,
+                }
+            })
+            .await?,
         None,
     ))
 }

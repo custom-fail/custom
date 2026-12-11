@@ -19,6 +19,7 @@ mod context;
 mod gateway;
 
 mod application;
+mod assets;
 mod commands;
 mod database;
 mod models;
