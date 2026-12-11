@@ -3,12 +3,13 @@ use crate::database::guilds::PartialGuild;
 use crate::gateway::clients::DiscordClients;
 use crate::models::config::GuildConfig;
 use crate::ok_or_return;
-use crate::server::guild::editing::{Change, GuildsEditing};
+use crate::server::guild::editing::{Change, GuildsEditing, PartialUser};
 use crate::server::session::AuthorizationInformation;
 use futures_util::{SinkExt, StreamExt};
 use json_patch::Patch;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::mpsc::UnboundedSender;
@@ -109,11 +110,10 @@ pub async fn handle_connection(
         let _ = ws_tx.close().await;
     });
 
-    guilds_editing.broadcast_users(guild_id).await;
-
     guilds_editing
         .add_connection(
             guild_id,
+            PartialUser::from(&info.user),
             Connection {
                 user_id: info.user.id,
                 session_id,
@@ -122,7 +122,9 @@ pub async fn handle_connection(
         )
         .await;
 
-    if let Some((saved_config, changes, users)) = guilds_editing
+    guilds_editing.broadcast_users(guild_id).await;
+
+    if let Some((saved_config, changes, users, users_data)) = guilds_editing
         .get_initialization_data(&context, guild_id)
         .await
     {
@@ -149,6 +151,7 @@ pub async fn handle_connection(
             saved_config,
             changes,
             users,
+            users_data,
             session_id,
         }));
     }
@@ -201,13 +204,17 @@ pub enum OutboundMessage {
         saved_config: GuildConfig,
         changes: Vec<Change>,
         users: Vec<Id<UserMarker>>,
+        users_data: HashMap<Id<UserMarker>, PartialUser>,
     },
     OverwriteConfigurationData {
         saved_config: GuildConfig,
         changes: Vec<Change>,
         is_synced: bool,
     },
-    OverwriteUsers(Vec<Id<UserMarker>>),
+    OverwriteUsers {
+        users: Vec<Id<UserMarker>>,
+        users_data: HashMap<Id<UserMarker>, PartialUser>,
+    },
     OverwriteIsSynced(bool),
     PushChange(Change),
 }
