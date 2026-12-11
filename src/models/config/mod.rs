@@ -1,4 +1,4 @@
-use crate::models::config::activity::{Levels, Top};
+use crate::models::config::activity::Top;
 use crate::models::config::commands::Commands;
 use crate::models::config::moderation::Moderation;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,6 @@ pub struct GuildConfig {
     pub enabled_commands: Commands,
     pub moderation: Option<Moderation>,
     pub premium: bool,
-    pub levels: Option<Levels>,
     pub top: Option<Top>,
 }
 
@@ -31,7 +30,6 @@ impl GuildConfig {
             enabled_commands: Default::default(),
             moderation: None,
             premium: false,
-            levels: None,
             top: None,
         }
     }

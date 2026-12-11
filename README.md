@@ -1,5 +1,5 @@
 # Custom
-A user-friendly Discord bot that simplifies server management, automates tasks, and enhances engagement. Enjoy seamless moderation, level-based rewards, and a straightforward setup process.
+A user-friendly Discord bot that simplifies server management, automates tasks, and enhances engagement. Enjoy seamless moderation, activity leaderboards, and a straightforward setup process.
 ## Compilation
 ```bash
 cargo build --release --features all
