@@ -1,3 +1,4 @@
+use crate::assets::MessageKey;
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
@@ -108,7 +109,7 @@ pub async fn run(
     Ok((
         config
             .assets
-            .render_message("commands.top.me", move || {
+            .render_message(MessageKey::CommandsTopMe, move || {
                 context! {
                     "user": {
                         "id": user_id,

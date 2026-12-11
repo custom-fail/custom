@@ -3,6 +3,7 @@ use twilight_http::Client;
 use twilight_model::gateway::payload::incoming::GuildAuditLogEntryCreate;
 use twilight_model::guild::audit_log::{AuditLogChange, AuditLogEventType};
 use twilight_util::snowflake::Snowflake;
+use crate::assets::MessageKey;
 use crate::context::Context;
 use crate::models::case::{Case, CaseActionType};
 use message_template::context;
@@ -63,7 +64,7 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
     let log_case_data = case_data.clone();
     let case_message = guild_config
         .assets
-        .render_message("case.moderation-log", move || {
+        .render_message(MessageKey::CaseModerationLog, move || {
             context! {
                 "case": log_case_data,
                 "moderator": moderator_data,
@@ -79,7 +80,7 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
             .map_err(|_| ())?;
         let dm_message = guild_config
             .assets
-            .render_message("case.non-server", move || {
+            .render_message(MessageKey::CaseNonServer, move || {
                 context! {
                     "case": case_data,
                     "guild": guild_data,

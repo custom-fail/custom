@@ -1,3 +1,4 @@
+use crate::assets::MessageKey;
 use crate::assets::render::append_rendered_message;
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
@@ -58,7 +59,7 @@ pub async fn run(
     let embed_moderator = moderator.clone();
     let case_message = config
         .assets
-        .render_message("case.moderation-log", move || {
+        .render_message(MessageKey::CaseModerationLog, move || {
             context! {
                 "case": embed_case_data,
                 "moderator": embed_moderator,
@@ -68,7 +69,7 @@ pub async fn run(
 
     let mut response = config
         .assets
-        .render_message("commands.case.edit", move || {
+        .render_message(MessageKey::CommandsCaseEdit, move || {
             context! {
                 "case": case_data,
                 "moderator": moderator,

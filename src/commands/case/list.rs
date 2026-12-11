@@ -1,3 +1,4 @@
+use crate::assets::MessageKey;
 use crate::assets::render::ComponentBindings;
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
@@ -151,7 +152,7 @@ pub async fn run(
 
     let mut response = config
         .assets
-        .render_message_with_bindings("commands.case.list", bindings, move || {
+        .render_message_with_bindings(MessageKey::CommandsCaseList, bindings, move || {
             context! {
                 "target": {
                     "id": target_id,

@@ -5,12 +5,14 @@ use tracing::{error, info, warn};
 
 use crate::database::Database;
 
+pub use self::keys::MessageKey;
 use self::message::Message;
 
+pub mod keys;
 pub mod message;
 pub mod render;
 
-pub type Asset = HashMap<String, Message>;
+pub type Asset = HashMap<MessageKey, Message>;
 
 pub struct AssetsManager {
     pub default: Asset,
@@ -22,8 +24,20 @@ const ASSETS_CONFIG_PATH: &str = "./messages.toml";
 
 static ASSETS: OnceLock<AssetsManager> = OnceLock::new();
 
-fn parse_asset_config(asset: &str) -> Result<Asset, toml::de::Error> {
-    toml::from_str(asset)
+fn parse_asset_config(asset: &str) -> Result<Asset, String> {
+    let table = toml::from_str::<toml::Table>(asset).map_err(|err| err.to_string())?;
+    let mut parsed = HashMap::with_capacity(table.len());
+
+    for (message_key, value) in table {
+        let key = MessageKey::from_key(&message_key)
+            .ok_or_else(|| format!("unknown message key '{message_key}'"))?;
+        let message = value
+            .try_into::<Message>()
+            .map_err(|err| format!("invalid message '{message_key}': {err}"))?;
+        parsed.insert(key, message);
+    }
+
+    Ok(parsed)
 }
 
 fn parse_custom_asset(asset_name: &str, raw: &str) -> Asset {
@@ -41,9 +55,18 @@ fn parse_custom_asset(asset_name: &str, raw: &str) -> Asset {
 
     let mut parsed = HashMap::with_capacity(table.len());
     for (message_key, value) in table {
+        let Some(key) = MessageKey::from_key(&message_key) else {
+            error!(
+                asset = %asset_name,
+                message = %message_key,
+                "skipping unknown message key in custom asset"
+            );
+            continue;
+        };
+
         match value.try_into::<Message>() {
             Ok(message) => {
-                parsed.insert(message_key, message);
+                parsed.insert(key, message);
             }
             Err(error) => {
                 error!(
@@ -116,8 +139,28 @@ async fn load_custom_from_db(db: &Database) -> HashMap<String, Asset> {
     custom
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
-pub struct GuildAssets(pub Vec<String>);
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct GuildAsset {
+    pub name: String,
+    pub messages: u64,
+}
+
+impl GuildAsset {
+    #[allow(dead_code)]
+    pub fn new(name: impl Into<String>, messages: u64) -> Self {
+        Self {
+            name: name.into(),
+            messages,
+        }
+    }
+
+    pub const fn contains(&self, key: MessageKey) -> bool {
+        (self.messages & key.bit()) != 0
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
+pub struct GuildAssets(pub Vec<GuildAsset>);
 
 pub async fn init(db: &Database) -> &'static AssetsManager {
     if let Some(manager) = ASSETS.get() {
@@ -158,8 +201,11 @@ mod tests {
 content = "Custom edit"
 ephemeral = true
 
-["commands.broken"]
+["commands.clear"]
 ephemeral = "not-a-boolean"
+
+["commands.unknown.entry"]
+content = "Unknown key"
 
 ["commands.case.remove"]
 content = "Custom remove"
@@ -168,14 +214,14 @@ content = "Custom remove"
         let parsed = parse_custom_asset("partial-pack", raw);
         assert_eq!(parsed.len(), 2);
         assert_eq!(
-            parsed["commands.case.edit"].content.as_deref(),
+            parsed[&MessageKey::CommandsCaseEdit].content.as_deref(),
             Some("Custom edit")
         );
         assert_eq!(
-            parsed["commands.case.remove"].content.as_deref(),
+            parsed[&MessageKey::CommandsCaseRemove].content.as_deref(),
             Some("Custom remove")
         );
-        assert!(!parsed.contains_key("commands.broken"));
+        assert!(!parsed.contains_key(&MessageKey::CommandsClear));
     }
 
     #[test]
@@ -227,20 +273,20 @@ ephemeral = 12345
             .unwrap();
 
         let manager = AssetsManager::load_with_db(&db).await;
-        assert!(manager.default.contains_key("commands.case.edit"));
+        assert!(manager.default.contains_key(&MessageKey::CommandsCaseEdit));
         assert_eq!(
-            manager.custom["valid-pack"]["commands.case.edit"]
+            manager.custom["valid-pack"][&MessageKey::CommandsCaseEdit]
                 .content
                 .as_deref(),
             Some("DB custom edit")
         );
         assert_eq!(
-            manager.custom["partial-pack"]["commands.case.remove"]
+            manager.custom["partial-pack"][&MessageKey::CommandsCaseRemove]
                 .content
                 .as_deref(),
             Some("DB partial remove")
         );
-        assert!(!manager.custom["partial-pack"].contains_key("commands.case.edit"));
+        assert!(!manager.custom["partial-pack"].contains_key(&MessageKey::CommandsCaseEdit));
         assert!(!manager.custom.contains_key("broken-pack"));
     }
 }
