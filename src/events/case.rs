@@ -63,7 +63,7 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
     let log_case_data = case_data.clone();
     let case_message = guild_config
         .assets
-        .render_message(&context.assets, "case.moderation-log", move || {
+        .render_message("case.moderation-log", move || {
             context! {
                 "case": log_case_data,
                 "moderator": moderator_data,
@@ -79,7 +79,7 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
             .map_err(|_| ())?;
         let dm_message = guild_config
             .assets
-            .render_message(&context.assets, "case.non-server", move || {
+            .render_message("case.non-server", move || {
                 context! {
                     "case": case_data,
                     "guild": guild_data,

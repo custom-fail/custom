@@ -15,7 +15,7 @@ use twilight_model::id::marker::MessageMarker;
 
 pub async fn run(
     interaction: InteractionContext,
-    context: Arc<Context>,
+    _: Arc<Context>,
     discord_http: Arc<Client>,
     config: GuildConfig,
 ) -> ResponseData {
@@ -124,7 +124,7 @@ pub async fn run(
     Ok((
         config
             .assets
-            .render_message(&context.assets, "commands.clear", move || {
+            .render_message("commands.clear", move || {
                 context! {
                     "amount": amount,
                     "cleared": total,

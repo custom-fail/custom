@@ -1,6 +1,4 @@
-use crate::{
-    all_macro, application::Application, assets::AssetsManager, database::Database, env_unwrap,
-};
+use crate::{all_macro, application::Application, database::Database, env_unwrap};
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 
@@ -12,7 +10,6 @@ all_macro!(
 
 pub struct Context {
     pub application: Application,
-    pub assets: AssetsManager,
     pub db: Database,
     #[cfg(feature = "gateway")]
     pub scam_domains: ScamLinks,
@@ -25,7 +22,7 @@ impl Context {
     pub async fn new(application_id: Id<ApplicationMarker>) -> Self {
         let database_url = env_unwrap!("DATABASE_URL");
         let db = Database::connect(database_url).await.unwrap();
-        let assets = AssetsManager::new().await;
+        crate::assets::init(&db).await;
 
         #[cfg(feature = "gateway")]
         let scam_domains = ScamLinks::new()
@@ -41,7 +38,6 @@ impl Context {
 
         Self {
             db,
-            assets,
             #[cfg(feature = "gateway")]
             scam_domains,
             #[cfg(feature = "gateway")]

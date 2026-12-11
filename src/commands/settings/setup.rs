@@ -9,7 +9,7 @@ use twilight_http::Client;
 
 pub async fn run(
     interaction: InteractionContext,
-    context: Arc<Context>,
+    _: Arc<Context>,
     _: Arc<Client>,
     config: GuildConfig,
 ) -> ResponseData {
@@ -18,7 +18,7 @@ pub async fn run(
     Ok((
         config
             .assets
-            .render_message(&context.assets, "commands.setup", move || {
+            .render_message("commands.setup", move || {
                 context! {
                     "guildId": guild_id,
                 }

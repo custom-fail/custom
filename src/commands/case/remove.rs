@@ -35,7 +35,7 @@ pub async fn run(
     let embed_moderator = moderator.clone();
     let case_message = config
         .assets
-        .render_message(&context.assets, "case.moderation-log", move || {
+        .render_message("case.moderation-log", move || {
             context! {
                 "case": embed_case_data,
                 "moderator": embed_moderator,
@@ -45,7 +45,7 @@ pub async fn run(
 
     let mut response = config
         .assets
-        .render_message(&context.assets, "commands.case.remove", move || {
+        .render_message("commands.case.remove", move || {
             context! {
                 "case": case_data,
                 "moderator": moderator,

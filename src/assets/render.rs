@@ -4,7 +4,6 @@ use std::{
     future::Future,
     pin::Pin,
     str::{FromStr, ParseBoolError},
-    sync::Arc,
 };
 
 use message_template::{Context as TemplateContext, ExecutionResult, Value};
@@ -185,27 +184,26 @@ pub fn append_rendered_message(
     }
 }
 
-impl GuildAssets {
-    async fn get_message(&self, manager: &AssetsManager, name: &str) -> Option<Arc<Message>> {
-        for asset_name in &self.0 {
-            let asset = manager.custom.read().await.get(asset_name).cloned();
-            if let Some(asset) = asset
+impl AssetsManager {
+    fn get_message<'a>(&'a self, guild_assets: &GuildAssets, name: &str) -> Option<&'a Message> {
+        for asset_name in &guild_assets.0 {
+            if let Some(asset) = self.custom.get(asset_name)
                 && let Some(message) = asset.get(name)
             {
-                return Some(Arc::clone(message));
+                return Some(message);
             }
         }
 
-        manager.default.get(name).map(Arc::clone)
+        self.default.get(name)
     }
 
-    pub async fn has_message(&self, manager: &AssetsManager, name: &str) -> bool {
-        self.get_message(manager, name).await.is_some()
+    pub fn has_message(&self, guild_assets: &GuildAssets, name: &str) -> bool {
+        self.get_message(guild_assets, name).is_some()
     }
 
     pub async fn render_message<F>(
-        &self,
-        manager: &AssetsManager,
+        &'static self,
+        guild_assets: &GuildAssets,
         name: &str,
         build_context: F,
     ) -> Result<InteractionResponseData, RenderError>
@@ -213,7 +211,7 @@ impl GuildAssets {
         F: FnOnce() -> TemplateContext<'static> + Send + 'static,
     {
         self.render_message_with_bindings(
-            manager,
+            guild_assets,
             name,
             ComponentBindings::default(),
             build_context,
@@ -222,8 +220,8 @@ impl GuildAssets {
     }
 
     pub async fn render_message_with_bindings<F>(
-        &self,
-        manager: &AssetsManager,
+        &'static self,
+        guild_assets: &GuildAssets,
         name: &str,
         bindings: ComponentBindings,
         build_context: F,
@@ -232,8 +230,7 @@ impl GuildAssets {
         F: FnOnce() -> TemplateContext<'static> + Send + 'static,
     {
         let message = self
-            .get_message(manager, name)
-            .await
+            .get_message(guild_assets, name)
             .ok_or_else(|| RenderError(RenderErrorKind::InvalidMessage(name.to_string())))?;
 
         let handle = Handle::current();
@@ -245,6 +242,39 @@ impl GuildAssets {
         })
         .await
         .map_err(|err| RenderError(RenderErrorKind::TaskJoin(err)))?
+    }
+}
+
+impl GuildAssets {
+    pub fn has_message(&self, name: &str) -> bool {
+        AssetsManager::global().has_message(self, name)
+    }
+
+    pub async fn render_message<F>(
+        &self,
+        name: &str,
+        build_context: F,
+    ) -> Result<InteractionResponseData, RenderError>
+    where
+        F: FnOnce() -> TemplateContext<'static> + Send + 'static,
+    {
+        AssetsManager::global()
+            .render_message(self, name, build_context)
+            .await
+    }
+
+    pub async fn render_message_with_bindings<F>(
+        &self,
+        name: &str,
+        bindings: ComponentBindings,
+        build_context: F,
+    ) -> Result<InteractionResponseData, RenderError>
+    where
+        F: FnOnce() -> TemplateContext<'static> + Send + 'static,
+    {
+        AssetsManager::global()
+            .render_message_with_bindings(self, name, bindings, build_context)
+            .await
     }
 }
 
@@ -739,15 +769,18 @@ async fn render_bool(content: &str, context: &TemplateContext<'_>) -> Result<boo
 
 #[cfg(test)]
 mod tests {
+    use std::sync::LazyLock;
+
     use super::*;
     use crate::assets::{DEFAULT_MESSAGES, parse_asset_config};
     use message_template::context;
 
-    fn test_manager() -> AssetsManager {
-        AssetsManager {
+    fn test_manager() -> &'static AssetsManager {
+        static TEST_MANAGER: LazyLock<AssetsManager> = LazyLock::new(|| AssetsManager {
             default: parse_asset_config(DEFAULT_MESSAGES).expect("messages.toml should parse"),
-            custom: Default::default(),
-        }
+            custom: HashMap::new(),
+        });
+        &TEST_MANAGER
     }
 
     fn collect_text(components: &[DiscordComponent]) -> String {
@@ -775,8 +808,8 @@ mod tests {
         let manager = test_manager();
         let assets = GuildAssets::default();
 
-        let response = assets
-            .render_message(&manager, "commands.setup", || {
+        let response = manager
+            .render_message(&assets, "commands.setup", || {
                 context! {
                     "guildId": "123456",
                 }
@@ -819,8 +852,8 @@ mod tests {
         let manager = test_manager();
         let assets = GuildAssets::default();
 
-        let clear = assets
-            .render_message(&manager, "commands.clear", || {
+        let clear = manager
+            .render_message(&assets, "commands.clear", || {
                 context! {
                     "cleared": 12,
                     "amount": 20,
@@ -841,8 +874,8 @@ mod tests {
             { "emote": ":first_place:", "userId": "111", "score": 50 },
             { "emote": ":second_place:", "userId": "222", "score": 30 },
         ]);
-        let top_all = assets
-            .render_message(&manager, "commands.top.all", move || {
+        let top_all = manager
+            .render_message(&assets, "commands.top.all", move || {
                 context! {
                     "weekOrDay": "week",
                     "leaderboard": leaderboard,
@@ -857,8 +890,8 @@ mod tests {
         let me_leaderboard = serde_json::json!([
             { "summary": "You need **10** messages to be **1**" },
         ]);
-        let top_me = assets
-            .render_message(&manager, "commands.top.me", move || {
+        let top_me = manager
+            .render_message(&assets, "commands.top.me", move || {
                 context! {
                     "weekOrDay": "day",
                     "user": { "name": "Alice", "discriminator": 1234, "tag": "Alice#1234" },
@@ -883,8 +916,8 @@ mod tests {
             { "summary": "You are **0** messages behind **1** place" },
         ]);
         let no_user_after: Option<u32> = None;
-        let top_me_first = assets
-            .render_message(&manager, "commands.top.me", move || {
+        let top_me_first = manager
+            .render_message(&assets, "commands.top.me", move || {
                 context! {
                     "weekOrDay": "day",
                     "user": { "name": "banocean", "discriminator": 0, "tag": "banocean" },
@@ -908,13 +941,13 @@ mod tests {
         let manager = test_manager();
         let assets = GuildAssets::default();
 
-        let mut edit = assets
-            .render_message(&manager, "commands.case.edit", || context! {})
+        let mut edit = manager
+            .render_message(&assets, "commands.case.edit", || context! {})
             .await
             .expect("case.edit should render");
 
-        let case_msg = assets
-            .render_message(&manager, "case.moderation-log", || {
+        let case_msg = manager
+            .render_message(&assets, "case.moderation-log", || {
                 context! {
                     "case": {
                         "index": 42,
@@ -953,8 +986,8 @@ mod tests {
         );
         assert!(embeds[0].timestamp.is_some());
 
-        let dm_msg = assets
-            .render_message(&manager, "case.non-server", || {
+        let dm_msg = manager
+            .render_message(&assets, "case.non-server", || {
                 context! {
                     "case": {
                         "index": 43,
@@ -987,7 +1020,8 @@ mod tests {
 
     #[tokio::test]
     async fn bound_button_id_cannot_be_overridden_by_template() {
-        let custom_toml = r#"
+        static CUSTOM_MANAGER: LazyLock<AssetsManager> = LazyLock::new(|| {
+            let custom_toml = r#"
 ["custom.panel"]
 
 [["custom.panel".components]]
@@ -1004,18 +1038,19 @@ components = [
   { type = "button", action = "prev", label = "Prev", style = "secondary", disabled = "false" },
 ]
 "#;
-        let manager = AssetsManager {
-            default: parse_asset_config(custom_toml).expect("custom toml should parse"),
-            custom: Default::default(),
-        };
+            AssetsManager {
+                default: parse_asset_config(custom_toml).expect("custom toml should parse"),
+                custom: HashMap::new(),
+            }
+        });
         let assets = GuildAssets::default();
 
         let bindings = ComponentBindings::new()
             .button("warn", "a:mod-panel:warn")
             .button_with_disabled("prev", "a:123:cl:456:prev", true);
 
-        let response = assets
-            .render_message_with_bindings(&manager, "custom.panel", bindings, || context! {})
+        let response = CUSTOM_MANAGER
+            .render_message_with_bindings(&assets, "custom.panel", bindings, || context! {})
             .await
             .expect("panel should render");
 
@@ -1050,5 +1085,32 @@ components = [
             }
             _ => panic!("expected prev button"),
         }
+    }
+
+    #[tokio::test]
+    async fn custom_asset_overrides_default_without_locks_or_arcs() {
+        static OVERRIDE_MANAGER: LazyLock<AssetsManager> = LazyLock::new(|| {
+            let custom_toml = r#"
+["commands.case.edit"]
+content = "Custom case updated"
+ephemeral = true
+"#;
+            AssetsManager {
+                default: parse_asset_config(DEFAULT_MESSAGES).expect("messages.toml should parse"),
+                custom: HashMap::from([(
+                    "custom-pack".to_string(),
+                    parse_asset_config(custom_toml).expect("custom toml should parse"),
+                )]),
+            }
+        });
+
+        let assets = GuildAssets(vec!["custom-pack".to_string()]);
+        assert!(OVERRIDE_MANAGER.has_message(&assets, "commands.case.edit"));
+
+        let response = OVERRIDE_MANAGER
+            .render_message(&assets, "commands.case.edit", || context! {})
+            .await
+            .expect("custom message should render");
+        assert_eq!(response.content.as_deref(), Some("Custom case updated"));
     }
 }

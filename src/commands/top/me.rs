@@ -108,7 +108,7 @@ pub async fn run(
     Ok((
         config
             .assets
-            .render_message(&context.assets, "commands.top.me", move || {
+            .render_message("commands.top.me", move || {
                 context! {
                     "user": {
                         "id": user_id,

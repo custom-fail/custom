@@ -151,7 +151,7 @@ pub async fn run(
 
     let mut response = config
         .assets
-        .render_message_with_bindings(&context.assets, "commands.case.list", bindings, move || {
+        .render_message_with_bindings("commands.case.list", bindings, move || {
             context! {
                 "target": {
                     "id": target_id,

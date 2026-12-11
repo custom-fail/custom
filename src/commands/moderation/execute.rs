@@ -174,7 +174,7 @@ pub async fn run(
     let log_moderator = moderator.clone();
     let case_message = config
         .assets
-        .render_message(&context.assets, "case.moderation-log", move || {
+        .render_message("case.moderation-log", move || {
             context! {
                 "case": log_case_data,
                 "moderator": log_moderator,
@@ -187,7 +187,7 @@ pub async fn run(
         let dm_case_data = case_data.clone();
         let dm_message = config
             .assets
-            .render_message(&context.assets, "case.non-server", move || {
+            .render_message("case.non-server", move || {
                 context! {
                     "case": dm_case_data,
                     "guild": guild_data,
@@ -216,11 +216,7 @@ pub async fn run(
     let case_status = format!("{result_case:?}");
 
     let command_asset = format!("commands.{}", interaction.command_text);
-    let asset_key = if config
-        .assets
-        .has_message(&context.assets, &command_asset)
-        .await
-    {
+    let asset_key = if config.assets.has_message(&command_asset) {
         command_asset.as_str()
     } else {
         "commands.moderation.execute"
@@ -228,7 +224,7 @@ pub async fn run(
 
     let mut response = config
         .assets
-        .render_message(&context.assets, asset_key, move || {
+        .render_message(asset_key, move || {
             context! {
                 "case": case_data,
                 "moderator": moderator,
