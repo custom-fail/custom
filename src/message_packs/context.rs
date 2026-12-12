@@ -20,7 +20,7 @@ use crate::{
     utils::avatars::{DEFAULT_AVATAR, get_avatar_url, get_guild_icon_url},
 };
 
-fn user_data(user: &User) -> JsonValue {
+fn user_to_value(user: &User) -> JsonValue {
     json!({
         "id": user.id,
         "username": user.name,
@@ -30,7 +30,7 @@ fn user_data(user: &User) -> JsonValue {
     })
 }
 
-fn unknown_user_data(id: Id<UserMarker>) -> JsonValue {
+fn unknown_user_value(id: Id<UserMarker>) -> JsonValue {
     json!({
         "id": id,
         "username": "Unknown",
@@ -40,17 +40,17 @@ fn unknown_user_data(id: Id<UserMarker>) -> JsonValue {
     })
 }
 
-async fn fetch_user_data(discord_http: &Client, user_id: Id<UserMarker>) -> JsonValue {
+async fn fetch_user_value(discord_http: &Client, user_id: Id<UserMarker>) -> JsonValue {
     match discord_http.user(user_id).await {
         Ok(response) => match response.model().await {
-            Ok(user) => user_data(&user),
-            Err(_) => unknown_user_data(user_id),
+            Ok(user) => user_to_value(&user),
+            Err(_) => unknown_user_value(user_id),
         },
-        Err(_) => unknown_user_data(user_id),
+        Err(_) => unknown_user_value(user_id),
     }
 }
 
-async fn guild_data(db: &Database, id: Id<GuildMarker>) -> JsonValue {
+async fn fetch_guild_value(db: &Database, id: Id<GuildMarker>) -> JsonValue {
     match db.get_guild(id).await {
         Ok(guild) => json!({
             "id": id,
@@ -76,7 +76,7 @@ fn register_user(
     ctx.insert(id_key, user_id);
 
     let cache = Arc::new(match known {
-        Some(user) => OnceCell::new_with(Some(TemplateValue::from(user_data(user)))),
+        Some(user) => OnceCell::new_with(Some(TemplateValue::from(user_to_value(user)))),
         None => OnceCell::new(),
     });
     let discord_http = discord_http.cloned();
@@ -88,8 +88,8 @@ fn register_user(
             let value = cache
                 .get_or_init(|| async {
                     let data = match &discord_http {
-                        Some(http) => fetch_user_data(http, user_id).await,
-                        None => unknown_user_data(user_id),
+                        Some(http) => fetch_user_value(http, user_id).await,
+                        None => unknown_user_value(user_id),
                     };
                     TemplateValue::from(data)
                 })
@@ -155,7 +155,9 @@ impl MessageContextExt for TemplateContext<'_> {
             let cache = Arc::clone(&cache);
             async move {
                 let value = cache
-                    .get_or_init(|| async { TemplateValue::from(guild_data(&db, guild_id).await) })
+                    .get_or_init(|| async {
+                        TemplateValue::from(fetch_guild_value(&db, guild_id).await)
+                    })
                     .await;
                 Ok(value.clone())
             }
