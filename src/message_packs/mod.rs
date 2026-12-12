@@ -1,32 +1,15 @@
-use std::{
-    collections::HashMap,
-    fs,
-    sync::{Arc, OnceLock},
-};
+use std::{collections::HashMap, fs, sync::OnceLock};
 
-use message_template::{Context as TemplateContext, Value as TemplateValue};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value as JsonValue, json};
-use tokio::sync::OnceCell;
 use tracing::{error, info, warn};
-use twilight_http::Client;
-use twilight_model::{
-    application::interaction::Interaction,
-    id::{
-        Id,
-        marker::{GuildMarker, UserMarker},
-    },
-    user::User,
-};
 
-use crate::{
-    database::Database,
-    utils::avatars::{DEFAULT_AVATAR, get_avatar_url, get_guild_icon_url},
-};
+use crate::database::Database;
 
+pub use self::context::MessageContextExt;
 pub use self::keys::MessageKey;
 use self::message::Message;
 
+pub mod context;
 pub mod keys;
 pub mod message;
 pub mod render;
@@ -207,74 +190,4 @@ impl MessagePacksManager {
             custom: HashMap::new(),
         })
     }
-}
-
-pub fn user_data(user: &User) -> JsonValue {
-    json!({
-        "id": user.id,
-        "username": user.name,
-        "global_name": user.global_name,
-        "discriminator": user.discriminator,
-        "avatar": get_avatar_url(user.avatar, user.id),
-    })
-}
-
-pub fn unknown_user_data(id: Id<UserMarker>) -> JsonValue {
-    json!({
-        "id": id,
-        "username": "Unknown",
-        "global_name": JsonValue::Null,
-        "discriminator": 0,
-        "avatar": DEFAULT_AVATAR,
-    })
-}
-
-pub fn interaction_user_data(interaction: &Interaction) -> JsonValue {
-    interaction
-        .member
-        .as_ref()
-        .and_then(|member| member.user.as_ref())
-        .or(interaction.user.as_ref())
-        .map(user_data)
-        .unwrap_or(JsonValue::Null)
-}
-
-pub async fn fetch_user_data(discord_http: &Client, user_id: Id<UserMarker>) -> JsonValue {
-    match discord_http.user(user_id).await {
-        Ok(response) => match response.model().await {
-            Ok(user) => user_data(&user),
-            Err(_) => unknown_user_data(user_id),
-        },
-        Err(_) => unknown_user_data(user_id),
-    }
-}
-
-async fn guild_data(db: &Database, id: Id<GuildMarker>) -> JsonValue {
-    match db.get_guild(id).await {
-        Ok(guild) => json!({
-            "id": id,
-            "name": guild.name,
-            "icon": guild.icon.map(|hash| get_guild_icon_url(Some(hash), id)),
-        }),
-        Err(_) => json!({
-            "id": id,
-            "name": JsonValue::Null,
-            "icon": JsonValue::Null,
-        }),
-    }
-}
-
-pub fn register_guild(ctx: &mut TemplateContext<'_>, db: &Database, guild_id: Id<GuildMarker>) {
-    let db = db.clone();
-    let cache = Arc::new(OnceCell::new());
-    ctx.register_async_function("guild", move |_| {
-        let db = db.clone();
-        let cache = Arc::clone(&cache);
-        async move {
-            let value = cache
-                .get_or_init(|| async { TemplateValue::from(guild_data(&db, guild_id).await) })
-                .await;
-            Ok(value.clone())
-        }
-    });
 }

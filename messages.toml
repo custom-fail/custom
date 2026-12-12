@@ -17,8 +17,8 @@ type = "separator"
 [["commands.setup".components.components]]
 type = "action-row"
 components = [
-  { type = "button", style = "link", label = "Complete Setup", url = "https://custom.fail/setup?guild={{ guild().id }}" },
-  { type = "button", style = "link", label = "Sync Commands", url = "https://custom.fail/servers/{{ guild().id }}" },
+  { type = "button", style = "link", label = "Complete Setup", url = "https://custom.fail/setup?guild={{ guild_id }}" },
+  { type = "button", style = "link", label = "Sync Commands", url = "https://custom.fail/servers/{{ guild_id }}" },
 ]
 
 ["commands.clear"]
@@ -52,7 +52,7 @@ type = "container"
 
 [["commands.top.me".components.components]]
 type = "text-display"
-content = "### Top of the {{ week_or_day }} for {{ user.username }}"
+content = "### Top of the {{ week_or_day }} for {{ user().username }}"
 
 [["commands.top.me".components.components]]
 type = "separator"
@@ -85,7 +85,7 @@ content = "**Removed case**"
 ephemeral = true
 
 [["commands.case.list".embeds]]
-author = { text = "{{ target.username }} {{ target.id }}", icon_url = "{{ target.avatar }}" }
+author = { text = "{{ member().username }} {{ member_id }}", icon_url = "{{ member().avatar }}" }
 footer = { text = "{{ footer }}" }
 
 ["commands.warn"]
@@ -114,20 +114,20 @@ ephemeral = true
 
 [["case.non-server".embeds]]
 description = """
-**Moderator:** <@{{ case.moderator_id }}>
+**Moderator:** <@{{ moderator_id }}>
 **Action:** {{ case.action }}{{ if case.duration }}
 **Duration:** {{ case.duration }}{{ end }}
 **Reason:** {{ case.reason }}"""
-author = { text = "{{ if guild().name }}{{ guild().name }}{{ else }}{{ guild().id }}{{ end }}", icon_url = "{{ return guild().icon }}" }
+author = { text = "{{ if guild().name }}{{ guild().name }}{{ else }}{{ guild_id }}{{ end }}", icon_url = "{{ return guild().icon }}" }
 footer = { text = "Case #{{ case.index }}" }
 timestamp = "{{ case.created_at_secs }}"
 
 [["case.moderation-log".embeds]]
 description = """
-**Member:** <@{{ case.member_id }}>
+**Member:** <@{{ member_id }}>
 **Action:** {{ case.action }}{{ if case.duration }}
 **Duration:** {{ case.duration }}{{ end }}
 **Reason:** {{ case.reason }}"""
-author = { text = "{{ moderator.username }} {{ moderator.id }}", icon_url = "{{ moderator.avatar }}" }
+author = { text = "{{ moderator().username }} {{ moderator_id }}", icon_url = "{{ moderator().avatar }}" }
 footer = { text = "Case #{{ case.index }}" }
 timestamp = "{{ case.created_at_secs }}"

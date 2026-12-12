@@ -2,7 +2,7 @@ use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::extract;
-use crate::message_packs::{MessageKey, interaction_user_data, register_guild};
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use message_template::context;
@@ -43,13 +43,11 @@ pub async fn run(
         })
         .collect();
 
-    let user = interaction_user_data(&interaction.orginal);
-    let mut template_context = context! {
-        "user": user,
+    let template_context = context! {
         "leaderboard": leaderboard,
         "week_or_day": week_or_day,
-    };
-    register_guild(&mut template_context, &context.db, guild_id);
+    }
+    .with_interaction(&interaction.orginal, &context.db, guild_id);
 
     Ok((
         config

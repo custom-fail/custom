@@ -2,7 +2,7 @@ use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::message_packs::render::ComponentBindings;
-use crate::message_packs::{MessageKey, register_guild, unknown_user_data, user_data};
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
@@ -18,7 +18,7 @@ use twilight_model::channel::message::component::{
 pub async fn run(
     interaction: InteractionContext,
     context: Arc<Context>,
-    _: Arc<Client>,
+    discord_http: Arc<Client>,
     config: GuildConfig,
 ) -> ResponseData {
     let member_id =
@@ -37,8 +37,8 @@ pub async fn run(
         .and_then(|resolved| resolved.users.get(member_id))
         .cloned();
 
-    extract!(interaction.orginal, guild_id, member);
-    extract!(member, user);
+    extract!(interaction.orginal, guild_id);
+    let user_id = interaction.orginal.author_id().ok_or("Missing `user`")?;
 
     let action_type = match interaction.options.get("type") {
         Some(CommandOptionValue::String(value)) => Some(match value.as_str() {
@@ -90,12 +90,6 @@ pub async fn run(
         ));
     }
 
-    let target = resolved_target
-        .as_ref()
-        .map(user_data)
-        .unwrap_or_else(|| unknown_user_data(*member_id));
-    let invoker = user_data(&user);
-
     let fields: Vec<_> = case_list.iter().map(|case| case.to_field()).collect();
     let cases_data: Vec<_> = case_list
         .into_iter()
@@ -125,7 +119,7 @@ pub async fn run(
         components: vec![Component::SelectMenu(SelectMenu {
             id: None,
             channel_types: None,
-            custom_id: format!("a:{}:cl:{member_id}", user.id),
+            custom_id: format!("a:{}:cl:{member_id}", user_id),
             default_values: None,
             disabled: false,
             kind: SelectMenuType::Text,
@@ -139,16 +133,15 @@ pub async fn run(
 
     let bindings = ComponentBindings::new().slot("pagination", pagination_row.clone());
 
-    let mut template_context = context! {
-        "user": invoker,
-        "target": target,
+    let template_context = context! {
         "cases": cases_data,
         "footer": footer_text,
         "page": page,
         "pages": pages,
         "total": total,
-    };
-    register_guild(&mut template_context, &context.db, guild_id);
+    }
+    .with_interaction(&interaction.orginal, &context.db, guild_id)
+    .with_member(*member_id, resolved_target.as_ref(), &discord_http);
 
     let mut response = config
         .message_packs

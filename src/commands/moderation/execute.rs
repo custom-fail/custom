@@ -3,7 +3,7 @@ use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::database::Database;
 use crate::message_packs::render::append_rendered_message;
-use crate::message_packs::{MessageKey, register_guild, unknown_user_data, user_data};
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
 use crate::models::config::moderation::MuteMode;
@@ -15,7 +15,7 @@ use crate::utils::uppercase::FirstLetterToUpperCase;
 use crate::{extract, get_option, get_required_option};
 use chrono::Utc;
 use humantime::Duration;
-use message_template::context;
+use message_template::Context as TemplateContext;
 use std::str::FromStr;
 use std::sync::Arc;
 use twilight_http::Client;
@@ -45,13 +45,13 @@ pub async fn run(
         .orginal
         .resolved()
         .and_then(|resolved| resolved.users.get(&target_id))
-        .map(user_data);
+        .cloned();
 
     extract!(interaction.orginal, guild_id, member);
     extract!(&member, user);
 
     let user_id = user.id;
-    let moderator = user_data(user);
+    let moderator_user = user.clone();
 
     let reason = get_option!(
         interaction.options.get("reason"),
@@ -68,11 +68,10 @@ pub async fn run(
         .await
         .map_err(Error::from)?;
 
-    let target = target_member
+    let target_user = target_member
         .as_ref()
-        .map(|member| user_data(&member.user))
-        .or(resolved_target)
-        .unwrap_or_else(|| unknown_user_data(target_id));
+        .map(|member| member.user.clone())
+        .or(resolved_target);
 
     if let Some(target_member) = &target_member {
         if !check_position(&context.db, guild_id, target_member, member).await? {
@@ -180,14 +179,11 @@ pub async fn run(
         _ => None,
     };
 
-    let case_data = case.to_template_data();
-    let mut template_context = context! {
-        "user": (&moderator),
-        "case": case_data,
-        "moderator": (&moderator),
-        "target": target,
-    };
-    register_guild(&mut template_context, &context.db, guild_id);
+    let mut template_context = TemplateContext::new()
+        .with_case(&case, &context.db, &discord_http)
+        .with_user(&moderator_user)
+        .with_moderator(moderator_user.id, Some(&moderator_user), &discord_http)
+        .with_member(target_id, target_user.as_ref(), &discord_http);
 
     let case_message = config
         .message_packs

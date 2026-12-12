@@ -2,11 +2,11 @@ use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::message_packs::render::append_rendered_message;
-use crate::message_packs::{MessageKey, fetch_user_data, register_guild, user_data};
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
-use message_template::context;
+use message_template::Context as TemplateContext;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
@@ -17,8 +17,8 @@ pub async fn run(
     discord_http: Arc<Client>,
     config: GuildConfig,
 ) -> ResponseData {
-    extract!(interaction.orginal, member, guild_id);
-    extract!(member, user);
+    extract!(interaction.orginal, guild_id);
+    let user_id = interaction.orginal.author_id().ok_or("Missing `user`")?;
 
     let case_index = *get_required_option!(
         interaction.options.get("number"),
@@ -41,7 +41,7 @@ pub async fn run(
         .await?
         .ok_or("There is no case with selected id")?;
 
-    if case.moderator_id != user.id {
+    if case.moderator_id != user_id {
         return Err(Error::from("You can't edit cases created by someone else"));
     }
 
@@ -52,15 +52,12 @@ pub async fn run(
 
     case.reason = Some(reason);
 
-    let invoker = user_data(&user);
-    let case_data = case.to_template_data();
-    let moderator = fetch_user_data(&discord_http, case.moderator_id).await;
-    let mut template_context = context! {
-        "user": invoker,
-        "case": case_data,
-        "moderator": moderator,
-    };
-    register_guild(&mut template_context, &context.db, guild_id);
+    let template_context = TemplateContext::new().with_interaction_case(
+        &interaction.orginal,
+        &case,
+        &context.db,
+        &discord_http,
+    );
 
     let case_message = config
         .message_packs
