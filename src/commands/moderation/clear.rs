@@ -127,6 +127,7 @@ pub async fn run(
         "cleared": total,
     }
     .with_interaction(&interaction.orginal, &context.db, config.guild_id);
+
     Ok((
         config
             .message_packs
