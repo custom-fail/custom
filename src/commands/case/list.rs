@@ -2,7 +2,7 @@ use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::message_packs::render::ComponentBindings;
-use crate::message_packs::{MessageKey, guild_data, unknown_user_data, user_data};
+use crate::message_packs::{MessageKey, register_guild, unknown_user_data, user_data};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
@@ -95,7 +95,6 @@ pub async fn run(
         .map(user_data)
         .unwrap_or_else(|| unknown_user_data(*member_id));
     let invoker = user_data(&user);
-    let guild = guild_data(&context.db, guild_id).await;
 
     let fields: Vec<_> = case_list.iter().map(|case| case.to_field()).collect();
     let cases_data: Vec<_> = case_list
@@ -140,8 +139,7 @@ pub async fn run(
 
     let bindings = ComponentBindings::new().slot("pagination", pagination_row.clone());
 
-    let template_context = context! {
-        "guild": guild,
+    let mut template_context = context! {
         "user": invoker,
         "target": target,
         "cases": cases_data,
@@ -150,6 +148,7 @@ pub async fn run(
         "pages": pages,
         "total": total,
     };
+    register_guild(&mut template_context, &context.db, guild_id);
 
     let mut response = config
         .message_packs

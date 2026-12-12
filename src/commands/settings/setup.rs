@@ -2,7 +2,7 @@ use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::extract;
-use crate::message_packs::{MessageKey, guild_data, interaction_user_data};
+use crate::message_packs::{MessageKey, interaction_user_data, register_guild};
 use crate::models::config::GuildConfig;
 use message_template::context;
 use std::sync::Arc;
@@ -16,12 +16,11 @@ pub async fn run(
 ) -> ResponseData {
     extract!(interaction.orginal, guild_id);
 
-    let guild = guild_data(&context.db, guild_id).await;
     let user = interaction_user_data(&interaction.orginal);
-    let template_context = context! {
-        "guild": guild,
+    let mut template_context = context! {
         "user": user,
     };
+    register_guild(&mut template_context, &context.db, guild_id);
 
     Ok((
         config

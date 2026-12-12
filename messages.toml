@@ -17,8 +17,8 @@ type = "separator"
 [["commands.setup".components.components]]
 type = "action-row"
 components = [
-  { type = "button", style = "link", label = "Complete Setup", url = "https://custom.fail/setup?guild={{ guild.id }}" },
-  { type = "button", style = "link", label = "Sync Commands", url = "https://custom.fail/servers/{{ guild.id }}" },
+  { type = "button", style = "link", label = "Complete Setup", url = "https://custom.fail/setup?guild={{ guild().id }}" },
+  { type = "button", style = "link", label = "Sync Commands", url = "https://custom.fail/servers/{{ guild().id }}" },
 ]
 
 ["commands.clear"]
@@ -118,7 +118,7 @@ description = """
 **Action:** {{ case.action }}{{ if case.duration }}
 **Duration:** {{ case.duration }}{{ end }}
 **Reason:** {{ case.reason }}"""
-author = { text = "{{ if guild.name }}{{ guild.name }}{{ else }}{{ guild.id }}{{ end }}", icon_url = "{{ return guild.icon }}" }
+author = { text = "{{ if guild().name }}{{ guild().name }}{{ else }}{{ guild().id }}{{ end }}", icon_url = "{{ return guild().icon }}" }
 footer = { text = "Case #{{ case.index }}" }
 timestamp = "{{ case.created_at_secs }}"
 

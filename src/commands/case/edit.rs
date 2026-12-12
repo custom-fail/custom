@@ -2,7 +2,7 @@ use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::message_packs::render::append_rendered_message;
-use crate::message_packs::{MessageKey, fetch_user_data, guild_data, user_data};
+use crate::message_packs::{MessageKey, fetch_user_data, register_guild, user_data};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
@@ -52,16 +52,15 @@ pub async fn run(
 
     case.reason = Some(reason);
 
-    let guild = guild_data(&context.db, guild_id).await;
     let invoker = user_data(&user);
     let case_data = case.to_template_data();
     let moderator = fetch_user_data(&discord_http, case.moderator_id).await;
-    let template_context = context! {
-        "guild": guild,
+    let mut template_context = context! {
         "user": invoker,
         "case": case_data,
         "moderator": moderator,
     };
+    register_guild(&mut template_context, &context.db, guild_id);
 
     let case_message = config
         .message_packs

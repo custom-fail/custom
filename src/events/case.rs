@@ -4,7 +4,7 @@ use twilight_model::gateway::payload::incoming::GuildAuditLogEntryCreate;
 use twilight_model::guild::audit_log::{AuditLogChange, AuditLogEventType};
 use twilight_util::snowflake::Snowflake;
 use crate::context::Context;
-use crate::message_packs::{MessageKey, guild_data, user_data};
+use crate::message_packs::{MessageKey, register_guild, user_data};
 use crate::models::case::{Case, CaseActionType};
 use message_template::context;
 
@@ -58,14 +58,13 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
         index: count as u16
     };
 
-    let guild = guild_data(&context.db, guild_id).await;
     let case_data = case.to_template_data();
     let moderator_data = user_data(&moderator);
-    let template_context = context! {
-        "guild": guild,
+    let mut template_context = context! {
         "case": case_data,
         "moderator": moderator_data,
     };
+    register_guild(&mut template_context, &context.db, guild_id);
 
     let case_message = guild_config
         .message_packs

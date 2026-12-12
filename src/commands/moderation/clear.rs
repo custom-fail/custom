@@ -1,7 +1,7 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
-use crate::message_packs::{MessageKey, guild_data, interaction_user_data};
+use crate::message_packs::{MessageKey, interaction_user_data, register_guild};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{get_option, get_required_option};
@@ -121,15 +121,14 @@ pub async fn run(
             .map_err(Error::from)?;
     }
 
-    let guild = guild_data(&context.db, config.guild_id).await;
     let user = interaction_user_data(&interaction.orginal);
     let amount = *amount;
-    let template_context = context! {
-        "guild": guild,
+    let mut template_context = context! {
         "user": user,
         "amount": amount,
         "cleared": total,
     };
+    register_guild(&mut template_context, &context.db, config.guild_id);
     Ok((
         config
             .message_packs

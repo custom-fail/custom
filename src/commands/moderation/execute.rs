@@ -3,7 +3,7 @@ use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::database::Database;
 use crate::message_packs::render::append_rendered_message;
-use crate::message_packs::{MessageKey, guild_data, unknown_user_data, user_data};
+use crate::message_packs::{MessageKey, register_guild, unknown_user_data, user_data};
 use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
 use crate::models::config::moderation::MuteMode;
@@ -180,15 +180,14 @@ pub async fn run(
         _ => None,
     };
 
-    let guild = guild_data(&context.db, guild_id).await;
     let case_data = case.to_template_data();
     let mut template_context = context! {
-        "guild": guild,
         "user": (&moderator),
         "case": case_data,
         "moderator": (&moderator),
         "target": target,
     };
+    register_guild(&mut template_context, &context.db, guild_id);
 
     let case_message = config
         .message_packs

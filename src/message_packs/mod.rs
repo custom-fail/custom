@@ -1,7 +1,13 @@
-use std::{collections::HashMap, fs, sync::OnceLock};
+use std::{
+    collections::HashMap,
+    fs,
+    sync::{Arc, OnceLock},
+};
 
+use message_template::{Context as TemplateContext, Value as TemplateValue};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as JsonValue, json};
+use tokio::sync::OnceCell;
 use tracing::{error, info, warn};
 use twilight_http::Client;
 use twilight_model::{
@@ -243,7 +249,7 @@ pub async fn fetch_user_data(discord_http: &Client, user_id: Id<UserMarker>) -> 
     }
 }
 
-pub async fn guild_data(db: &Database, id: Id<GuildMarker>) -> JsonValue {
+async fn guild_data(db: &Database, id: Id<GuildMarker>) -> JsonValue {
     match db.get_guild(id).await {
         Ok(guild) => json!({
             "id": id,
@@ -256,4 +262,19 @@ pub async fn guild_data(db: &Database, id: Id<GuildMarker>) -> JsonValue {
             "icon": JsonValue::Null,
         }),
     }
+}
+
+pub fn register_guild(ctx: &mut TemplateContext<'_>, db: &Database, guild_id: Id<GuildMarker>) {
+    let db = db.clone();
+    let cache = Arc::new(OnceCell::new());
+    ctx.register_async_function("guild", move |_| {
+        let db = db.clone();
+        let cache = Arc::clone(&cache);
+        async move {
+            let value = cache
+                .get_or_init(|| async { TemplateValue::from(guild_data(&db, guild_id).await) })
+                .await;
+            Ok(value.clone())
+        }
+    });
 }

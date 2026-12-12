@@ -2,7 +2,7 @@ use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::extract;
-use crate::message_packs::{MessageKey, guild_data, user_data};
+use crate::message_packs::{MessageKey, register_guild, user_data};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use message_template::context;
@@ -88,11 +88,9 @@ pub async fn run(
         )
         .await?;
 
-    let guild = guild_data(&context.db, guild_id).await;
     let user = user_data(discord_user);
     let user_position = raw_position + 1;
-    let template_context = context! {
-        "guild": guild,
+    let mut template_context = context! {
         "user": user,
         "week_or_day": week_or_day,
         "leaderboard": leaderboard,
@@ -101,6 +99,7 @@ pub async fn run(
         "user_after_score": user_after_score,
         "user_before_score": user_before_score,
     };
+    register_guild(&mut template_context, &context.db, guild_id);
 
     Ok((
         config
