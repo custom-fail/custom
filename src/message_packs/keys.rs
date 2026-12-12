@@ -20,20 +20,6 @@ pub enum MessageKey {
 }
 
 impl MessageKey {
-    #[allow(dead_code)]
-    pub const ALL: u64 = Self::CommandsSetup.bit()
-        | Self::CommandsClear.bit()
-        | Self::CommandsTopAll.bit()
-        | Self::CommandsTopMe.bit()
-        | Self::CommandsCaseDetails.bit()
-        | Self::CommandsCaseLast.bit()
-        | Self::CommandsCaseEdit.bit()
-        | Self::CommandsCaseRemove.bit()
-        | Self::CommandsCaseList.bit()
-        | Self::CommandsModerationExecute.bit()
-        | Self::CaseNonServer.bit()
-        | Self::CaseModerationLog.bit();
-
     pub const fn bit(self) -> u64 {
         self as u64
     }
