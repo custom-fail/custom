@@ -17,12 +17,9 @@ pub async fn run(
     config: GuildConfig,
 ) -> ResponseData {
     extract!(interaction.orginal, guild_id);
-    let discord_user = interaction
+    let user = interaction
         .orginal
-        .member
-        .as_ref()
-        .and_then(|member| member.user.as_ref())
-        .or(interaction.orginal.user.as_ref())
+        .author()
         .ok_or("Cannot find user information")?;
 
     let week_or_day = interaction
@@ -34,9 +31,9 @@ pub async fn run(
         return Err(Error::from("Invalid command"));
     }
 
-    let (user_score, raw_position) = context
+    let (user_score, user_position) = context
         .db
-        .get_by_user(format!("top_{week_or_day}.{guild_id}"), discord_user.id)
+        .get_by_user(format!("top_{week_or_day}.{guild_id}"), user.id)
         .await?;
 
     let leaderboard: Vec<JsonValue> = context
@@ -54,12 +51,12 @@ pub async fn run(
         })
         .collect();
 
-    let user_after_score = if raw_position > 0 {
+    let user_after_score = if user_position > 0 {
         context
             .db
             .get_by_position(
                 format!("top_{week_or_day}.{guild_id}"),
-                (raw_position - 1) as usize,
+                (user_position - 1) as usize,
             )
             .await?
     } else {
@@ -70,11 +67,11 @@ pub async fn run(
         .db
         .get_by_position(
             format!("top_{week_or_day}.{guild_id}"),
-            (raw_position + 1) as usize,
+            (user_position + 1) as usize,
         )
         .await?;
 
-    let user_position = raw_position + 1;
+    let user_position = user_position + 1;
     let template_context = context! {
         "week_or_day": week_or_day,
         "leaderboard": leaderboard,
