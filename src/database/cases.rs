@@ -1,9 +1,10 @@
 use crate::database::{Database, DbRow};
 use crate::models::case::{Case, CaseActionType};
 use crate::utils::errors::Error;
+use crate::utils::messages::send_rendered_message;
 use sqlx::Row;
 use std::sync::Arc;
-use twilight_model::channel::message::Embed;
+use twilight_model::http::interaction::InteractionResponseData;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
 
@@ -41,9 +42,8 @@ impl Database {
         &self,
         discord_http: Arc<twilight_http::Client>,
         case: Case,
-        case_embed: Embed,
-        dm_case: Option<Id<UserMarker>>,
-        logs: Option<Id<ChannelMarker>>,
+        log_case: Option<(Id<ChannelMarker>, InteractionResponseData)>,
+        dm_case: Option<(Id<UserMarker>, InteractionResponseData)>,
     ) -> Result<(), Error> {
         let action: u8 = case.action.clone().into();
 
@@ -63,18 +63,11 @@ impl Database {
         .execute(&self.pool)
         .await?;
 
-        if let Some(channel_id) = logs {
-            discord_http
-                .create_message(channel_id)
-                .embeds(&[case_embed.clone()])
-                .await
-                .map_err(Error::from)?
-                .model()
-                .await
-                .map_err(Error::from)?;
+        if let Some((channel_id, case_message)) = log_case {
+            send_rendered_message(&discord_http, channel_id, &case_message).await?;
         }
 
-        if let Some(member_id) = dm_case {
+        if let Some((member_id, dm_message)) = dm_case {
             let channel = discord_http
                 .create_private_channel(member_id)
                 .await
@@ -82,15 +75,7 @@ impl Database {
                 .model()
                 .await
                 .map_err(Error::from)?;
-            let embed = case.to_dm_embed(self).await?;
-            discord_http
-                .create_message(channel.id)
-                .embeds(&[embed])
-                .await
-                .map_err(Error::from)?
-                .model()
-                .await
-                .map_err(Error::from)?;
+            send_rendered_message(&discord_http, channel.id, &dm_message).await?;
         }
 
         Ok(())

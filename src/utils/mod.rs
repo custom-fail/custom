@@ -4,6 +4,7 @@ pub mod constants;
 pub mod embeds;
 pub mod errors;
 pub mod macros;
+pub mod messages;
 pub mod modals;
 pub mod uppercase;
 

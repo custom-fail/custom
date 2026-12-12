@@ -22,6 +22,7 @@ impl Context {
     pub async fn new(application_id: Id<ApplicationMarker>) -> Self {
         let database_url = env_unwrap!("DATABASE_URL");
         let db = Database::connect(database_url).await.unwrap();
+        crate::message_packs::init(&db).await;
 
         #[cfg(feature = "gateway")]
         let scam_domains = ScamLinks::new()

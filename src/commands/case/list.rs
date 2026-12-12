@@ -1,25 +1,26 @@
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
+use crate::message_packs::{MessageContextExt, MessageKey};
+use crate::models::case::CaseActionType;
 use crate::models::config::GuildConfig;
-use crate::utils::avatars::get_avatar_url;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
+use message_template::context;
+use serde_json::json;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
+use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{
     ActionRow, SelectMenu, SelectMenuOption, SelectMenuType,
 };
-use twilight_model::channel::message::embed::{EmbedAuthor, EmbedFooter};
-use twilight_model::channel::message::{Component, Embed};
-use twilight_model::http::interaction::InteractionResponseData;
 
 pub async fn run(
     interaction: InteractionContext,
     context: Arc<Context>,
-    _: Arc<Client>,
-    _: GuildConfig,
+    discord_http: Arc<Client>,
+    config: GuildConfig,
 ) -> ResponseData {
     let member_id =
         get_required_option!(interaction.options.get("member"), CommandOptionValue::User);
@@ -31,14 +32,14 @@ pub async fn run(
     )
     .map_err(|_| "Page must be u64")?;
 
-    let user_data = interaction
+    let resolved_target = interaction
         .orginal
         .resolved()
         .and_then(|resolved| resolved.users.get(member_id))
         .cloned();
 
-    extract!(interaction.orginal, guild_id, member);
-    extract!(member, user);
+    extract!(interaction.orginal, guild_id);
+    let user_id = interaction.orginal.author_id().ok_or("Missing `user`")?;
 
     let action_type = match interaction.options.get("type") {
         Some(CommandOptionValue::String(value)) => Some(match value.as_str() {
@@ -66,7 +67,7 @@ pub async fn run(
         .await?;
 
     let mut total = 0;
-    let mut footer = vec![];
+    let mut counts_data = Vec::with_capacity(counts.len());
 
     for result in counts {
         if let Some(action_type) = action_type {
@@ -74,60 +75,20 @@ pub async fn run(
                 total += result.count;
             }
         } else {
-            total += result.count
+            total += result.count;
         }
 
-        footer.push(format!(
-            "{}: {}",
-            match result.action {
-                7 => "Mutes",
-                1 => "Warns",
-                4 => "Bans",
-                6 => "Kicks",
-                _ => "???",
-            },
-            result.count
-        ));
+        counts_data.push(json!({
+            "action": format!("{:?}", CaseActionType::from(result.action)),
+            "count": result.count,
+        }));
     }
 
-    let author = if let Some(user) = user_data {
-        let avatar = get_avatar_url(user.avatar, user.id);
-        EmbedAuthor {
-            icon_url: Some(avatar.to_owned()),
-            name: format!("{}#{} {}", user.name, user.discriminator, user.id),
-            proxy_icon_url: Some(avatar),
-            url: None,
-        }
-    } else {
-        EmbedAuthor {
-            icon_url: Some("https://cdn.discordapp.com/embed/avatars/0.png".to_string()),
-            name: format!("Deleted User#0000 {member_id}"),
-            proxy_icon_url: Some("https://cdn.discordapp.com/embed/avatars/0.png".to_string()),
-            url: None,
-        }
-    };
-
-    let fields = case_list.into_iter().map(|case| case.to_field()).collect();
-    let embed = Embed {
-        author: Some(author),
-        color: None,
-        description: None,
-        fields,
-        flags: None,
-        footer: Some(EmbedFooter {
-            icon_url: None,
-            proxy_icon_url: None,
-            text: footer.join(" | "),
-        }),
-        image: None,
-        kind: "".to_string(),
-        provider: None,
-        thumbnail: None,
-        timestamp: None,
-        title: None,
-        url: None,
-        video: None,
-    };
+    let cases_data: Vec<_> = case_list
+        .into_iter()
+        .map(|case| case.to_template_data())
+        .collect();
+    let cases_count = cases_data.len();
 
     let pages = if total % 6 == 0 {
         total / 6
@@ -146,35 +107,40 @@ pub async fn run(
         });
     }
 
+    let pagination_row = Component::ActionRow(ActionRow {
+        id: None,
+        components: vec![Component::SelectMenu(SelectMenu {
+            id: None,
+            channel_types: None,
+            custom_id: format!("a:{}:cl:{member_id}", user_id),
+            default_values: None,
+            disabled: false,
+            kind: SelectMenuType::Text,
+            max_values: Some(1),
+            min_values: Some(1),
+            options: Some(result),
+            placeholder: None,
+            required: None,
+        })],
+    });
+
+    let template_context = context! {
+        "cases": cases_data,
+        "cases_count": cases_count,
+        "counts": counts_data,
+        "page": page,
+        "pages": pages,
+        "total": total,
+    }
+    .with_interaction(&interaction.orginal, &context.db, guild_id)
+    .with_member(*member_id, resolved_target.as_ref(), &discord_http);
+
     Ok((
-        InteractionResponseData {
-            allowed_mentions: None,
-            attachments: None,
-            choices: None,
-            components: Some(vec![Component::ActionRow(ActionRow {
-                id: None,
-                components: vec![Component::SelectMenu(SelectMenu {
-                    id: None,
-                    channel_types: None,
-                    custom_id: format!("a:{}:cl:{member_id}", user.id),
-                    default_values: None,
-                    disabled: false,
-                    kind: SelectMenuType::Text,
-                    max_values: Some(1),
-                    min_values: Some(1),
-                    options: Some(result),
-                    placeholder: None,
-                    required: None,
-                })],
-            })]),
-            content: None,
-            custom_id: None,
-            embeds: Some(vec![embed]),
-            flags: None,
-            title: None,
-            tts: None,
-            poll: None,
-        },
+        config
+            .message_packs
+            .render_message(MessageKey::CommandsCaseList, &template_context)
+            .slot("pagination", pagination_row)
+            .await?,
         None,
     ))
 }
