@@ -14,6 +14,8 @@ serde_urlencoded = { version = "0.7.1", optional = true }
 serde_json = "1.0.151"
 serde_repr = "0.1.21"
 serde = "1.0.229"
+toml = "1.2.3"
+message-template = { version = "0.1.1", features = ["serde"] }
 
 futures-util = "0.3.34"
 tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread"] }

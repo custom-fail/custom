@@ -89,6 +89,12 @@ impl From<twilight_validate::command::CommandValidationError> for Error {
     }
 }
 
+impl From<crate::message_packs::render::RenderError> for Error {
+    fn from(error: crate::message_packs::render::RenderError) -> Self {
+        Self::Debug(vec![error.to_string()])
+    }
+}
+
 impl Error {
     pub fn to_interaction_data_response(&self) -> InteractionResponseData {
         match self {

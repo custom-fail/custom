@@ -21,6 +21,7 @@ mod gateway;
 mod application;
 mod commands;
 mod database;
+mod message_packs;
 mod models;
 mod server;
 #[cfg(feature = "tasks")]

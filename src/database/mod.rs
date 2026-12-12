@@ -4,6 +4,7 @@ pub mod clients;
 pub mod commands;
 pub mod configs;
 pub mod guilds;
+pub mod message_packs;
 pub mod scoreboards;
 pub mod tasks;
 
@@ -135,6 +136,10 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             guild_id INTEGER PRIMARY KEY,
             bitfield TEXT NOT NULL
         )",
+        "CREATE TABLE IF NOT EXISTS message_packs (
+            name TEXT PRIMARY KEY,
+            data TEXT NOT NULL
+        )",
     ];
 
     for sql in statements {
@@ -195,6 +200,10 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
         "CREATE TABLE IF NOT EXISTS command_sync (
             guild_id BIGINT PRIMARY KEY,
             bitfield TEXT NOT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS message_packs (
+            name TEXT PRIMARY KEY,
+            data TEXT NOT NULL
         )",
     ];
 

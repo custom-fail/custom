@@ -2,6 +2,7 @@ use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::database::Database;
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
 use crate::models::config::moderation::MuteMode;
@@ -13,14 +14,14 @@ use crate::utils::uppercase::FirstLetterToUpperCase;
 use crate::{extract, get_option, get_required_option};
 use chrono::Utc;
 use humantime::Duration;
+use message_template::Context as TemplateContext;
 use std::str::FromStr;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_http::error::ErrorType;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
-use twilight_model::channel::message::MessageFlags;
 use twilight_model::guild::{Member, PartialMember};
-use twilight_model::http::interaction::{InteractionResponseData, InteractionResponseType};
+use twilight_model::http::interaction::InteractionResponseType;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GenericMarker, GuildMarker, RoleMarker, UserMarker};
 use twilight_model::util::datetime::Timestamp;
@@ -37,13 +38,19 @@ pub async fn run(
         return Ok((response, Some(InteractionResponseType::Modal)));
     }
 
+    let target_id =
+        *get_required_option!(interaction.options.get("member"), CommandOptionValue::User);
+    let resolved_target = interaction
+        .orginal
+        .resolved()
+        .and_then(|resolved| resolved.users.get(&target_id))
+        .cloned();
+
     extract!(interaction.orginal, guild_id, member);
     extract!(&member, user);
 
     let user_id = user.id;
-
-    let target_id =
-        *get_required_option!(interaction.options.get("member"), CommandOptionValue::User);
+    let moderator_user = user.clone();
 
     let reason = get_option!(
         interaction.options.get("reason"),
@@ -59,6 +66,11 @@ pub async fn run(
     let target_member = get_target_member(&discord_http, guild_id, target_id)
         .await
         .map_err(Error::from)?;
+
+    let target_user = target_member
+        .as_ref()
+        .map(|member| member.user.clone())
+        .or(resolved_target);
 
     if let Some(target_member) = &target_member {
         if !check_position(&context.db, guild_id, target_member, member).await? {
@@ -166,46 +178,50 @@ pub async fn run(
         _ => None,
     };
 
-    let case_embed = case.to_embed(discord_http.to_owned()).await?;
+    let mut template_context = TemplateContext::new()
+        .with_case(&case, &context.db, &discord_http)
+        .with_user(&moderator_user)
+        .with_moderator(moderator_user.id, Some(&moderator_user), &discord_http)
+        .with_member(target_id, target_user.as_ref(), &discord_http);
+
+    let log_case = match moderation_config.logs_channel {
+        Some(channel_id) => Some((
+            channel_id,
+            config
+                .message_packs
+                .render_message(MessageKey::CaseModerationLog, &template_context)
+                .await?,
+        )),
+        None => None,
+    };
+
+    let dm_case = if moderation_config.dm_case {
+        let dm_message = config
+            .message_packs
+            .render_message(MessageKey::CaseNonServer, &template_context)
+            .await?;
+        Some((target_id, dm_message))
+    } else {
+        None
+    };
 
     let result_case = context
         .db
-        .create_case(
-            discord_http.to_owned(),
-            case,
-            case_embed.to_owned(),
-            if moderation_config.dm_case {
-                Some(target_id)
-            } else {
-                None
-            },
-            moderation_config.logs_channel,
-        )
+        .create_case(discord_http.to_owned(), case, log_case, dm_case)
         .await
         .err();
 
-    Ok((
-        InteractionResponseData {
-            allowed_mentions: None,
-            attachments: None,
-            choices: None,
-            components: None,
-            content: if result_action.is_some() || result_case.is_some() {
-                Some(format!(
-                    "Action status: {result_action:?}\nCase status: {result_case:?}"
-                ))
-            } else {
-                None
-            },
-            custom_id: None,
-            embeds: Some(vec![case_embed]),
-            flags: Some(MessageFlags::EPHEMERAL),
-            title: None,
-            tts: None,
-            poll: None,
-        },
-        None,
-    ))
+    let has_error = result_action.is_some() || result_case.is_some();
+    template_context.insert("has_error", has_error);
+    template_context.insert("action_status", format!("{result_action:?}"));
+    template_context.insert("case_status", format!("{result_case:?}"));
+
+    let response = config
+        .message_packs
+        .render_message(MessageKey::CommandsModerationExecute, &template_context)
+        .await?;
+
+    Ok((response, None))
 }
 
 /// Return true when the duration is correct

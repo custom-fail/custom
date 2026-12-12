@@ -1,26 +1,31 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
-use crate::{extract, get_option, get_required_option};
+use crate::{get_option, get_required_option};
+use message_template::context;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
 use twilight_model::channel::Message;
-use twilight_model::channel::message::{MessageFlags, MessageType};
-use twilight_model::http::interaction::InteractionResponseData;
+use twilight_model::channel::message::MessageType;
 use twilight_model::id::Id;
 use twilight_model::id::marker::MessageMarker;
 
 pub async fn run(
     interaction: InteractionContext,
-    _: Arc<Context>,
+    context: Arc<Context>,
     discord_http: Arc<Client>,
-    _: GuildConfig,
+    config: GuildConfig,
 ) -> ResponseData {
-    extract!(interaction.orginal, channel);
-    let channel_id = channel.id;
+    let channel_id = interaction
+        .orginal
+        .channel
+        .as_ref()
+        .ok_or("Missing `channel`")?
+        .id;
 
     let amount = get_required_option!(
         interaction.options.get("amount"),
@@ -44,6 +49,7 @@ pub async fn run(
         amount / 50
     };
     let mut last = None;
+    let mut total = 0usize;
 
     for i in 0..loops {
         let amount = if loops - i == 1 {
@@ -107,6 +113,7 @@ pub async fn run(
         if messages.is_empty() {
             continue;
         }
+        total += messages.len();
 
         discord_http
             .delete_messages(channel_id, &messages)
@@ -114,20 +121,17 @@ pub async fn run(
             .map_err(Error::from)?;
     }
 
+    let amount = *amount;
+    let template_context = context! {
+        "amount": amount,
+        "cleared": total,
+    }
+    .with_interaction(&interaction.orginal, &context.db, config.guild_id);
     Ok((
-        InteractionResponseData {
-            allowed_mentions: None,
-            attachments: None,
-            choices: None,
-            components: None,
-            content: Some("Deleting messages".to_string()),
-            custom_id: None,
-            embeds: None,
-            flags: Some(MessageFlags::EPHEMERAL),
-            title: None,
-            tts: None,
-            poll: None,
-        },
+        config
+            .message_packs
+            .render_message(MessageKey::CommandsClear, &template_context)
+            .await?,
         None,
     ))
 }

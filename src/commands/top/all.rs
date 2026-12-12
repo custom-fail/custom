@@ -2,19 +2,19 @@ use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::extract;
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
-use crate::utils::embeds::EmbedBuilder;
 use crate::utils::errors::Error;
+use message_template::context;
+use serde_json::{Value as JsonValue, json};
 use std::sync::Arc;
 use twilight_http::Client;
-
-const PLACES_EMOTES: [&str; 3] = [":first_place:", ":second_place:", ":third_place:"];
 
 pub async fn run(
     interaction: InteractionContext,
     context: Arc<Context>,
     _: Arc<Client>,
-    _: GuildConfig,
+    config: GuildConfig,
 ) -> ResponseData {
     extract!(interaction.orginal, guild_id);
 
@@ -27,25 +27,33 @@ pub async fn run(
         return Err(Error::from("Invalid command"));
     }
 
-    let leaderboard = context
+    let leaderboard: Vec<JsonValue> = context
         .db
         .get_all(format!("top_{week_or_day}.{guild_id}"), 3)
-        .await?;
-
-    let leaderboard_string = leaderboard
-        .iter()
+        .await?
+        .into_iter()
         .enumerate()
-        .map(|(index, (user_id, messages))| -> String {
-            format!("{} > <@{user_id}> ({messages})", PLACES_EMOTES[index])
+        .map(|(index, (user_id, score))| {
+            json!({
+                "place": index + 1,
+                "user_id": user_id,
+                "score": score,
+                "summary": JsonValue::Null,
+            })
         })
-        .collect::<Vec<String>>()
-        .join("\n");
+        .collect();
+
+    let template_context = context! {
+        "leaderboard": leaderboard,
+        "week_or_day": week_or_day,
+    }
+    .with_interaction(&interaction.orginal, &context.db, guild_id);
 
     Ok((
-        EmbedBuilder::new()
-            .title(format!("Top {week_or_day} users"))
-            .description(leaderboard_string)
-            .to_interaction_response_data(false),
+        config
+            .message_packs
+            .render_message(MessageKey::CommandsTopAll, &template_context)
+            .await?,
         None,
     ))
 }
