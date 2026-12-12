@@ -1,5 +1,7 @@
 use std::{fmt, ops::BitOr, str::FromStr};
 
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u64)]
 pub enum MessageKey {
@@ -12,14 +14,9 @@ pub enum MessageKey {
     CommandsCaseEdit = 1 << 6,
     CommandsCaseRemove = 1 << 7,
     CommandsCaseList = 1 << 8,
-    CommandsWarn = 1 << 9,
-    CommandsMute = 1 << 10,
-    CommandsTimeout = 1 << 11,
-    CommandsKick = 1 << 12,
-    CommandsBan = 1 << 13,
-    CommandsModerationExecute = 1 << 14,
-    CaseNonServer = 1 << 15,
-    CaseModerationLog = 1 << 16,
+    CommandsModerationExecute = 1 << 9,
+    CaseNonServer = 1 << 10,
+    CaseModerationLog = 1 << 11,
 }
 
 impl MessageKey {
@@ -33,11 +30,6 @@ impl MessageKey {
         | Self::CommandsCaseEdit.bit()
         | Self::CommandsCaseRemove.bit()
         | Self::CommandsCaseList.bit()
-        | Self::CommandsWarn.bit()
-        | Self::CommandsMute.bit()
-        | Self::CommandsTimeout.bit()
-        | Self::CommandsKick.bit()
-        | Self::CommandsBan.bit()
         | Self::CommandsModerationExecute.bit()
         | Self::CaseNonServer.bit()
         | Self::CaseModerationLog.bit();
@@ -57,11 +49,6 @@ impl MessageKey {
             Self::CommandsCaseEdit => "commands.case.edit",
             Self::CommandsCaseRemove => "commands.case.remove",
             Self::CommandsCaseList => "commands.case.list",
-            Self::CommandsWarn => "commands.warn",
-            Self::CommandsMute => "commands.mute",
-            Self::CommandsTimeout => "commands.timeout",
-            Self::CommandsKick => "commands.kick",
-            Self::CommandsBan => "commands.ban",
             Self::CommandsModerationExecute => "commands.moderation.execute",
             Self::CaseNonServer => "case.non-server",
             Self::CaseModerationLog => "case.moderation-log",
@@ -79,25 +66,9 @@ impl MessageKey {
             "commands.case.edit" => Some(Self::CommandsCaseEdit),
             "commands.case.remove" => Some(Self::CommandsCaseRemove),
             "commands.case.list" => Some(Self::CommandsCaseList),
-            "commands.warn" => Some(Self::CommandsWarn),
-            "commands.mute" => Some(Self::CommandsMute),
-            "commands.timeout" => Some(Self::CommandsTimeout),
-            "commands.kick" => Some(Self::CommandsKick),
-            "commands.ban" => Some(Self::CommandsBan),
             "commands.moderation.execute" => Some(Self::CommandsModerationExecute),
             "case.non-server" => Some(Self::CaseNonServer),
             "case.moderation-log" => Some(Self::CaseModerationLog),
-            _ => None,
-        }
-    }
-
-    pub fn from_moderation_command(command: &str) -> Option<Self> {
-        match command {
-            "warn" => Some(Self::CommandsWarn),
-            "mute" => Some(Self::CommandsMute),
-            "timeout" => Some(Self::CommandsTimeout),
-            "kick" => Some(Self::CommandsKick),
-            "ban" => Some(Self::CommandsBan),
             _ => None,
         }
     }
@@ -114,6 +85,20 @@ impl FromStr for MessageKey {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::from_key(s).ok_or(())
+    }
+}
+
+impl Serialize for MessageKey {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for MessageKey {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let key = String::deserialize(deserializer)?;
+        Self::from_key(&key)
+            .ok_or_else(|| de::Error::custom(format!("unknown message key '{key}'")))
     }
 }
 

@@ -2,7 +2,6 @@ use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::database::Database;
-use crate::message_packs::render::append_rendered_message;
 use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
@@ -185,10 +184,16 @@ pub async fn run(
         .with_moderator(moderator_user.id, Some(&moderator_user), &discord_http)
         .with_member(target_id, target_user.as_ref(), &discord_http);
 
-    let case_message = config
-        .message_packs
-        .render_message(MessageKey::CaseModerationLog, &template_context)
-        .await?;
+    let log_case = match moderation_config.logs_channel {
+        Some(channel_id) => Some((
+            channel_id,
+            config
+                .message_packs
+                .render_message(MessageKey::CaseModerationLog, &template_context)
+                .await?,
+        )),
+        None => None,
+    };
 
     let dm_case = if moderation_config.dm_case {
         let dm_message = config
@@ -202,13 +207,7 @@ pub async fn run(
 
     let result_case = context
         .db
-        .create_case(
-            discord_http.to_owned(),
-            case,
-            case_message.clone(),
-            dm_case,
-            moderation_config.logs_channel,
-        )
+        .create_case(discord_http.to_owned(), case, log_case, dm_case)
         .await
         .err();
 
@@ -217,15 +216,10 @@ pub async fn run(
     template_context.insert("action_status", format!("{result_action:?}"));
     template_context.insert("case_status", format!("{result_case:?}"));
 
-    let message_key = MessageKey::from_moderation_command(&interaction.command_text)
-        .filter(|&key| config.message_packs.has_message(key))
-        .unwrap_or(MessageKey::CommandsModerationExecute);
-
-    let mut response = config
+    let response = config
         .message_packs
-        .render_message(message_key, &template_context)
+        .render_message(MessageKey::CommandsModerationExecute, &template_context)
         .await?;
-    append_rendered_message(&mut response, case_message);
 
     Ok((response, None))
 }
