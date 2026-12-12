@@ -8,7 +8,6 @@ pub use bindings::ComponentBindings;
 pub use error::{RenderError, RenderErrorKind};
 
 use message_template::Context as TemplateContext;
-use tokio::runtime::Handle;
 use twilight_model::{
     channel::message::{
         AllowedMentions, Component as DiscordComponent, MessageFlags, component::TextDisplay,
@@ -96,47 +95,28 @@ impl MessagePacksManager {
         self.get_message(guild_packs, key).is_some()
     }
 
-    pub async fn render_message<F>(
-        &'static self,
+    pub async fn render_message(
+        &self,
         guild_packs: &GuildMessagePacks,
         key: MessageKey,
-        build_context: F,
-    ) -> Result<InteractionResponseData, RenderError>
-    where
-        F: FnOnce() -> TemplateContext<'static> + Send + 'static,
-    {
-        self.render_message_with_bindings(
-            guild_packs,
-            key,
-            ComponentBindings::default(),
-            build_context,
-        )
-        .await
+        data: &TemplateContext<'_>,
+    ) -> Result<InteractionResponseData, RenderError> {
+        self.render_message_with_bindings(guild_packs, key, ComponentBindings::default(), data)
+            .await
     }
 
-    pub async fn render_message_with_bindings<F>(
-        &'static self,
+    pub async fn render_message_with_bindings(
+        &self,
         guild_packs: &GuildMessagePacks,
         key: MessageKey,
         bindings: ComponentBindings,
-        build_context: F,
-    ) -> Result<InteractionResponseData, RenderError>
-    where
-        F: FnOnce() -> TemplateContext<'static> + Send + 'static,
-    {
+        data: &TemplateContext<'_>,
+    ) -> Result<InteractionResponseData, RenderError> {
         let message = self
             .get_message(guild_packs, key)
             .ok_or(RenderError(RenderErrorKind::InvalidMessage(key)))?;
 
-        let handle = Handle::current();
-        tokio::task::spawn_blocking(move || {
-            handle.block_on(async move {
-                let template_ctx = build_context();
-                message.render(&template_ctx, &bindings).await
-            })
-        })
-        .await
-        .map_err(|err| RenderError(RenderErrorKind::TaskJoin(err)))?
+        message.render(data, &bindings).await
     }
 }
 
@@ -145,30 +125,24 @@ impl GuildMessagePacks {
         MessagePacksManager::global().has_message(self, key)
     }
 
-    pub async fn render_message<F>(
+    pub async fn render_message(
         &self,
         key: MessageKey,
-        build_context: F,
-    ) -> Result<InteractionResponseData, RenderError>
-    where
-        F: FnOnce() -> TemplateContext<'static> + Send + 'static,
-    {
+        data: &TemplateContext<'_>,
+    ) -> Result<InteractionResponseData, RenderError> {
         MessagePacksManager::global()
-            .render_message(self, key, build_context)
+            .render_message(self, key, data)
             .await
     }
 
-    pub async fn render_message_with_bindings<F>(
+    pub async fn render_message_with_bindings(
         &self,
         key: MessageKey,
         bindings: ComponentBindings,
-        build_context: F,
-    ) -> Result<InteractionResponseData, RenderError>
-    where
-        F: FnOnce() -> TemplateContext<'static> + Send + 'static,
-    {
+        data: &TemplateContext<'_>,
+    ) -> Result<InteractionResponseData, RenderError> {
         MessagePacksManager::global()
-            .render_message_with_bindings(self, key, bindings, build_context)
+            .render_message_with_bindings(self, key, bindings, data)
             .await
     }
 }

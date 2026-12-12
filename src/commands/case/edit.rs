@@ -1,8 +1,8 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
-use crate::message_packs::MessageKey;
 use crate::message_packs::render::append_rendered_message;
+use crate::message_packs::{MessageKey, fetch_user_data, guild_data, user_data};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
@@ -52,29 +52,25 @@ pub async fn run(
 
     case.reason = Some(reason);
 
+    let guild = guild_data(&context.db, guild_id).await;
+    let invoker = user_data(&user);
     let case_data = case.to_template_data();
-    let moderator = case.fetch_moderator_template_data(&discord_http).await;
+    let moderator = fetch_user_data(&discord_http, case.moderator_id).await;
+    let template_context = context! {
+        "guild": guild,
+        "user": invoker,
+        "case": case_data,
+        "moderator": moderator,
+    };
 
-    let embed_case_data = case_data.clone();
-    let embed_moderator = moderator.clone();
     let case_message = config
         .message_packs
-        .render_message(MessageKey::CaseModerationLog, move || {
-            context! {
-                "case": embed_case_data,
-                "moderator": embed_moderator,
-            }
-        })
+        .render_message(MessageKey::CaseModerationLog, &template_context)
         .await?;
 
     let mut response = config
         .message_packs
-        .render_message(MessageKey::CommandsCaseEdit, move || {
-            context! {
-                "case": case_data,
-                "moderator": moderator,
-            }
-        })
+        .render_message(MessageKey::CommandsCaseEdit, &template_context)
         .await?;
     append_rendered_message(&mut response, case_message);
 

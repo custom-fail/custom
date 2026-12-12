@@ -2,8 +2,8 @@ use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::database::Database;
-use crate::message_packs::MessageKey;
 use crate::message_packs::render::append_rendered_message;
+use crate::message_packs::{MessageKey, guild_data, unknown_user_data, user_data};
 use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
 use crate::models::config::moderation::MuteMode;
@@ -39,13 +39,19 @@ pub async fn run(
         return Ok((response, Some(InteractionResponseType::Modal)));
     }
 
+    let target_id =
+        *get_required_option!(interaction.options.get("member"), CommandOptionValue::User);
+    let resolved_target = interaction
+        .orginal
+        .resolved()
+        .and_then(|resolved| resolved.users.get(&target_id))
+        .map(user_data);
+
     extract!(interaction.orginal, guild_id, member);
     extract!(&member, user);
 
     let user_id = user.id;
-
-    let target_id =
-        *get_required_option!(interaction.options.get("member"), CommandOptionValue::User);
+    let moderator = user_data(user);
 
     let reason = get_option!(
         interaction.options.get("reason"),
@@ -61,6 +67,12 @@ pub async fn run(
     let target_member = get_target_member(&discord_http, guild_id, target_id)
         .await
         .map_err(Error::from)?;
+
+    let target = target_member
+        .as_ref()
+        .map(|member| user_data(&member.user))
+        .or(resolved_target)
+        .unwrap_or_else(|| unknown_user_data(target_id));
 
     if let Some(target_member) = &target_member {
         if !check_position(&context.db, guild_id, target_member, member).await? {
@@ -168,32 +180,25 @@ pub async fn run(
         _ => None,
     };
 
+    let guild = guild_data(&context.db, guild_id).await;
     let case_data = case.to_template_data();
-    let moderator = case.fetch_moderator_template_data(&discord_http).await;
+    let mut template_context = context! {
+        "guild": guild,
+        "user": (&moderator),
+        "case": case_data,
+        "moderator": (&moderator),
+        "target": target,
+    };
 
-    let log_case_data = case_data.clone();
-    let log_moderator = moderator.clone();
     let case_message = config
         .message_packs
-        .render_message(MessageKey::CaseModerationLog, move || {
-            context! {
-                "case": log_case_data,
-                "moderator": log_moderator,
-            }
-        })
+        .render_message(MessageKey::CaseModerationLog, &template_context)
         .await?;
 
     let dm_case = if moderation_config.dm_case {
-        let guild_data = case.fetch_guild_template_data(&context.db).await?;
-        let dm_case_data = case_data.clone();
         let dm_message = config
             .message_packs
-            .render_message(MessageKey::CaseNonServer, move || {
-                context! {
-                    "case": dm_case_data,
-                    "guild": guild_data,
-                }
-            })
+            .render_message(MessageKey::CaseNonServer, &template_context)
             .await?;
         Some((target_id, dm_message))
     } else {
@@ -213,8 +218,9 @@ pub async fn run(
         .err();
 
     let has_error = result_action.is_some() || result_case.is_some();
-    let action_status = format!("{result_action:?}");
-    let case_status = format!("{result_case:?}");
+    template_context.insert("has_error", has_error);
+    template_context.insert("action_status", format!("{result_action:?}"));
+    template_context.insert("case_status", format!("{result_case:?}"));
 
     let message_key = MessageKey::from_moderation_command(&interaction.command_text)
         .filter(|&key| config.message_packs.has_message(key))
@@ -222,15 +228,7 @@ pub async fn run(
 
     let mut response = config
         .message_packs
-        .render_message(message_key, move || {
-            context! {
-                "case": case_data,
-                "moderator": moderator,
-                "hasError": has_error,
-                "actionStatus": action_status,
-                "caseStatus": case_status,
-            }
-        })
+        .render_message(message_key, &template_context)
         .await?;
     append_rendered_message(&mut response, case_message);
 

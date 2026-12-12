@@ -2,24 +2,13 @@ use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::extract;
-use crate::message_packs::MessageKey;
+use crate::message_packs::{MessageKey, guild_data, interaction_user_data};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use message_template::context;
-use serde::Serialize;
+use serde_json::{Value as JsonValue, json};
 use std::sync::Arc;
 use twilight_http::Client;
-
-const PLACES_EMOTES: [&str; 3] = [":first_place:", ":second_place:", ":third_place:"];
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct LeaderboardEntry {
-    place: usize,
-    emote: &'static str,
-    user_id: String,
-    score: u32,
-}
 
 pub async fn run(
     interaction: InteractionContext,
@@ -38,29 +27,35 @@ pub async fn run(
         return Err(Error::from("Invalid command"));
     }
 
-    let leaderboard: Vec<LeaderboardEntry> = context
+    let leaderboard: Vec<JsonValue> = context
         .db
         .get_all(format!("top_{week_or_day}.{guild_id}"), 3)
         .await?
         .into_iter()
         .enumerate()
-        .map(|(index, (user_id, score))| LeaderboardEntry {
-            place: index + 1,
-            emote: PLACES_EMOTES.get(index).copied().unwrap_or(""),
-            user_id,
-            score,
+        .map(|(index, (user_id, score))| {
+            json!({
+                "place": index + 1,
+                "user_id": user_id,
+                "score": score,
+                "summary": JsonValue::Null,
+            })
         })
         .collect();
+
+    let guild = guild_data(&context.db, guild_id).await;
+    let user = interaction_user_data(&interaction.orginal);
+    let template_context = context! {
+        "guild": guild,
+        "user": user,
+        "leaderboard": leaderboard,
+        "week_or_day": week_or_day,
+    };
 
     Ok((
         config
             .message_packs
-            .render_message(MessageKey::CommandsTopAll, move || {
-                context! {
-                    "leaderboard": leaderboard,
-                    "weekOrDay": week_or_day,
-                }
-            })
+            .render_message(MessageKey::CommandsTopAll, &template_context)
             .await?,
         None,
     ))

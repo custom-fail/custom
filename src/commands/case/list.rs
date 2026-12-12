@@ -1,10 +1,9 @@
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
-use crate::message_packs::MessageKey;
 use crate::message_packs::render::ComponentBindings;
+use crate::message_packs::{MessageKey, guild_data, unknown_user_data, user_data};
 use crate::models::config::GuildConfig;
-use crate::utils::avatars::get_avatar_url;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
 use message_template::context;
@@ -32,7 +31,7 @@ pub async fn run(
     )
     .map_err(|_| "Page must be u64")?;
 
-    let user_data = interaction
+    let resolved_target = interaction
         .orginal
         .resolved()
         .and_then(|resolved| resolved.users.get(member_id))
@@ -91,20 +90,12 @@ pub async fn run(
         ));
     }
 
-    let (target_name, target_avatar) = if let Some(user) = user_data {
-        let avatar = get_avatar_url(user.avatar, user.id);
-        let name = if user.discriminator == 0 {
-            format!("{} {}", user.name, user.id)
-        } else {
-            format!("{}#{:04} {}", user.name, user.discriminator, user.id)
-        };
-        (name, avatar)
-    } else {
-        (
-            format!("Deleted User#0000 {member_id}"),
-            "https://cdn.discordapp.com/embed/avatars/0.png".to_string(),
-        )
-    };
+    let target = resolved_target
+        .as_ref()
+        .map(user_data)
+        .unwrap_or_else(|| unknown_user_data(*member_id));
+    let invoker = user_data(&user);
+    let guild = guild_data(&context.db, guild_id).await;
 
     let fields: Vec<_> = case_list.iter().map(|case| case.to_field()).collect();
     let cases_data: Vec<_> = case_list
@@ -112,7 +103,6 @@ pub async fn run(
         .map(|case| case.to_template_data())
         .collect();
     let footer_text = footer.join(" | ");
-    let target_id = *member_id;
 
     let pages = if total % 6 == 0 {
         total / 6
@@ -150,22 +140,20 @@ pub async fn run(
 
     let bindings = ComponentBindings::new().slot("pagination", pagination_row.clone());
 
+    let template_context = context! {
+        "guild": guild,
+        "user": invoker,
+        "target": target,
+        "cases": cases_data,
+        "footer": footer_text,
+        "page": page,
+        "pages": pages,
+        "total": total,
+    };
+
     let mut response = config
         .message_packs
-        .render_message_with_bindings(MessageKey::CommandsCaseList, bindings, move || {
-            context! {
-                "target": {
-                    "id": target_id,
-                    "name": target_name,
-                    "avatar": target_avatar,
-                },
-                "cases": cases_data,
-                "footer": footer_text,
-                "page": page,
-                "pages": pages,
-                "total": total,
-            }
-        })
+        .render_message_with_bindings(MessageKey::CommandsCaseList, bindings, &template_context)
         .await?;
 
     if let Some(embed) = response.embeds.as_mut().and_then(|e| e.first_mut()) {

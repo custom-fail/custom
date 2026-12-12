@@ -25,7 +25,8 @@ impl MessageComponent {
         &'a self,
         data: &'a TemplateContext<'a>,
         bindings: &'a ComponentBindings,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<DiscordComponent>, RenderError>> + 'a>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Option<DiscordComponent>, RenderError>> + Send + 'a>>
+    {
         Box::pin(async move {
             match self {
                 MessageComponent::ActionRow { components } => {

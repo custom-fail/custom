@@ -17,8 +17,8 @@ type = "separator"
 [["commands.setup".components.components]]
 type = "action-row"
 components = [
-  { type = "button", style = "link", label = "Complete Setup", url = "https://custom.fail/setup?guild={{ guildId }}" },
-  { type = "button", style = "link", label = "Sync Commands", url = "https://custom.fail/servers/{{ guildId }}" },
+  { type = "button", style = "link", label = "Complete Setup", url = "https://custom.fail/setup?guild={{ guild.id }}" },
+  { type = "button", style = "link", label = "Sync Commands", url = "https://custom.fail/servers/{{ guild.id }}" },
 ]
 
 ["commands.clear"]
@@ -36,7 +36,7 @@ type = "container"
 
 [["commands.top.all".components.components]]
 type = "text-display"
-content = "### Top {{ weekOrDay }} users"
+content = "### Top {{ week_or_day }} users"
 
 [["commands.top.all".components.components]]
 type = "separator"
@@ -44,7 +44,7 @@ type = "separator"
 [["commands.top.all".components.components]]
 type = "text-display"
 content = """
-{{ for rank in leaderboard }}{{ rank.emote }} > <@{{ rank.userId }}> ({{ rank.score }})
+{{ for rank in leaderboard }}{{ if rank.place == 1 }}:first_place:{{ else if rank.place == 2 }}:second_place:{{ else if rank.place == 3 }}:third_place:{{ end }} > <@{{ rank.user_id }}> ({{ rank.score }})
 {{ end }}"""
 
 [["commands.top.me".components]]
@@ -52,7 +52,7 @@ type = "container"
 
 [["commands.top.me".components.components]]
 type = "text-display"
-content = "### Top of the {{ weekOrDay }} for {{ user.tag }}"
+content = "### Top of the {{ week_or_day }} for {{ user.username }}"
 
 [["commands.top.me".components.components]]
 type = "separator"
@@ -60,17 +60,17 @@ type = "separator"
 [["commands.top.me".components.components]]
 type = "text-display"
 content = """
-You are **{{ userPosition + 1 }}** with **{{ userScore }}** messages
+You are **{{ user_position }}** with **{{ user_score }}** messages
 
 {{ for rank in leaderboard }}{{ rank.summary + "\n" }}{{ end }}"""
 
 [["commands.top.me".components.components]]
 type = "text-display"
-content = "{{ if !userAfter }}{{ return }}{{ end }}**{{ userAfter }}** messages to beat next user"
+content = "{{ if !user_after_score }}{{ return }}{{ end }}**{{ user_after_score }}** messages to beat next user"
 
 [["commands.top.me".components.components]]
 type = "text-display"
-content = "{{ if !userBefore }}{{ return }}{{ end }}**{{ userBefore }}** messages for user before (to you)"
+content = "{{ if !user_before_score }}{{ return }}{{ end }}**{{ user_before_score }}** messages for user before (to you)"
 
 ["commands.case.details"]
 
@@ -85,49 +85,49 @@ content = "**Removed case**"
 ephemeral = true
 
 [["commands.case.list".embeds]]
-author = { text = "{{ target.name }}", icon_url = "{{ target.avatar }}" }
+author = { text = "{{ target.username }} {{ target.id }}", icon_url = "{{ target.avatar }}" }
 footer = { text = "{{ footer }}" }
 
 ["commands.warn"]
-content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
+content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
 ephemeral = true
 
 ["commands.mute"]
-content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
+content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
 ephemeral = true
 
 ["commands.timeout"]
-content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
+content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
 ephemeral = true
 
 ["commands.kick"]
-content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
+content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
 ephemeral = true
 
 ["commands.ban"]
-content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
+content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
 ephemeral = true
 
 ["commands.moderation.execute"]
-content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
+content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
 ephemeral = true
 
 [["case.non-server".embeds]]
 description = """
-**Moderator:** <@{{ case.moderatorId }}>
+**Moderator:** <@{{ case.moderator_id }}>
 **Action:** {{ case.action }}{{ if case.duration }}
 **Duration:** {{ case.duration }}{{ end }}
 **Reason:** {{ case.reason }}"""
-author = { text = "{{ guild.name }}", icon_url = "{{ guild.icon }}" }
+author = { text = "{{ if guild.name }}{{ guild.name }}{{ else }}{{ guild.id }}{{ end }}", icon_url = "{{ return guild.icon }}" }
 footer = { text = "Case #{{ case.index }}" }
-timestamp = "{{ case.createdAtSecs }}"
+timestamp = "{{ case.created_at_secs }}"
 
 [["case.moderation-log".embeds]]
 description = """
-**Member:** <@{{ case.memberId }}>
+**Member:** <@{{ case.member_id }}>
 **Action:** {{ case.action }}{{ if case.duration }}
 **Duration:** {{ case.duration }}{{ end }}
 **Reason:** {{ case.reason }}"""
-author = { text = "{{ moderator.name }}", icon_url = "{{ moderator.avatar }}" }
+author = { text = "{{ moderator.username }} {{ moderator.id }}", icon_url = "{{ moderator.avatar }}" }
 footer = { text = "Case #{{ case.index }}" }
-timestamp = "{{ case.createdAtSecs }}"
+timestamp = "{{ case.created_at_secs }}"

@@ -1,9 +1,22 @@
 use std::{collections::HashMap, fs, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Value as JsonValue, json};
 use tracing::{error, info, warn};
+use twilight_http::Client;
+use twilight_model::{
+    application::interaction::Interaction,
+    id::{
+        Id,
+        marker::{GuildMarker, UserMarker},
+    },
+    user::User,
+};
 
-use crate::database::Database;
+use crate::{
+    database::Database,
+    utils::avatars::{DEFAULT_AVATAR, get_avatar_url, get_guild_icon_url},
+};
 
 pub use self::keys::MessageKey;
 use self::message::Message;
@@ -187,5 +200,60 @@ impl MessagePacksManager {
             default: load_default(None),
             custom: HashMap::new(),
         })
+    }
+}
+
+pub fn user_data(user: &User) -> JsonValue {
+    json!({
+        "id": user.id,
+        "username": user.name,
+        "global_name": user.global_name,
+        "discriminator": user.discriminator,
+        "avatar": get_avatar_url(user.avatar, user.id),
+    })
+}
+
+pub fn unknown_user_data(id: Id<UserMarker>) -> JsonValue {
+    json!({
+        "id": id,
+        "username": "Unknown",
+        "global_name": JsonValue::Null,
+        "discriminator": 0,
+        "avatar": DEFAULT_AVATAR,
+    })
+}
+
+pub fn interaction_user_data(interaction: &Interaction) -> JsonValue {
+    interaction
+        .member
+        .as_ref()
+        .and_then(|member| member.user.as_ref())
+        .or(interaction.user.as_ref())
+        .map(user_data)
+        .unwrap_or(JsonValue::Null)
+}
+
+pub async fn fetch_user_data(discord_http: &Client, user_id: Id<UserMarker>) -> JsonValue {
+    match discord_http.user(user_id).await {
+        Ok(response) => match response.model().await {
+            Ok(user) => user_data(&user),
+            Err(_) => unknown_user_data(user_id),
+        },
+        Err(_) => unknown_user_data(user_id),
+    }
+}
+
+pub async fn guild_data(db: &Database, id: Id<GuildMarker>) -> JsonValue {
+    match db.get_guild(id).await {
+        Ok(guild) => json!({
+            "id": id,
+            "name": guild.name,
+            "icon": guild.icon.map(|hash| get_guild_icon_url(Some(hash), id)),
+        }),
+        Err(_) => json!({
+            "id": id,
+            "name": JsonValue::Null,
+            "icon": JsonValue::Null,
+        }),
     }
 }

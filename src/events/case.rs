@@ -3,8 +3,8 @@ use twilight_http::Client;
 use twilight_model::gateway::payload::incoming::GuildAuditLogEntryCreate;
 use twilight_model::guild::audit_log::{AuditLogChange, AuditLogEventType};
 use twilight_util::snowflake::Snowflake;
-use crate::message_packs::MessageKey;
 use crate::context::Context;
+use crate::message_packs::{MessageKey, guild_data, user_data};
 use crate::models::case::{Case, CaseActionType};
 use message_template::context;
 
@@ -58,34 +58,25 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
         index: count as u16
     };
 
+    let guild = guild_data(&context.db, guild_id).await;
     let case_data = case.to_template_data();
-    let moderator_data = case.fetch_moderator_template_data(&discord_http).await;
+    let moderator_data = user_data(&moderator);
+    let template_context = context! {
+        "guild": guild,
+        "case": case_data,
+        "moderator": moderator_data,
+    };
 
-    let log_case_data = case_data.clone();
     let case_message = guild_config
         .message_packs
-        .render_message(MessageKey::CaseModerationLog, move || {
-            context! {
-                "case": log_case_data,
-                "moderator": moderator_data,
-            }
-        })
+        .render_message(MessageKey::CaseModerationLog, &template_context)
         .await
         .map_err(|_| ())?;
 
     let dm_case = if moderation_config.dm_case {
-        let guild_data = case
-            .fetch_guild_template_data(&context.db)
-            .await
-            .map_err(|_| ())?;
         let dm_message = guild_config
             .message_packs
-            .render_message(MessageKey::CaseNonServer, move || {
-                context! {
-                    "case": case_data,
-                    "guild": guild_data,
-                }
-            })
+            .render_message(MessageKey::CaseNonServer, &template_context)
             .await
             .map_err(|_| ())?;
         Some((target_id.cast(), dm_message))

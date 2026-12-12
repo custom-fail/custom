@@ -10,7 +10,6 @@ pub enum RenderErrorKind {
     MissingButtonBinding(String),
     InvalidButtonConfiguration(String),
     InvalidEmojiId(String),
-    TaskJoin(tokio::task::JoinError),
 }
 
 #[derive(Debug)]
@@ -31,7 +30,6 @@ impl fmt::Display for RenderError {
             }
             RenderErrorKind::InvalidButtonConfiguration(msg) => write!(f, "{msg}"),
             RenderErrorKind::InvalidEmojiId(id) => write!(f, "Invalid custom emoji id '{id}'"),
-            RenderErrorKind::TaskJoin(err) => write!(f, "Failed to render template: {err}"),
         }
     }
 }

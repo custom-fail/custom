@@ -1,7 +1,7 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
-use crate::message_packs::MessageKey;
+use crate::message_packs::{MessageKey, guild_data, interaction_user_data};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{get_option, get_required_option};
@@ -16,7 +16,7 @@ use twilight_model::id::marker::MessageMarker;
 
 pub async fn run(
     interaction: InteractionContext,
-    _: Arc<Context>,
+    context: Arc<Context>,
     discord_http: Arc<Client>,
     config: GuildConfig,
 ) -> ResponseData {
@@ -121,16 +121,19 @@ pub async fn run(
             .map_err(Error::from)?;
     }
 
+    let guild = guild_data(&context.db, config.guild_id).await;
+    let user = interaction_user_data(&interaction.orginal);
     let amount = *amount;
+    let template_context = context! {
+        "guild": guild,
+        "user": user,
+        "amount": amount,
+        "cleared": total,
+    };
     Ok((
         config
             .message_packs
-            .render_message(MessageKey::CommandsClear, move || {
-                context! {
-                    "amount": amount,
-                    "cleared": total,
-                }
-            })
+            .render_message(MessageKey::CommandsClear, &template_context)
             .await?,
         None,
     ))
