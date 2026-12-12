@@ -33,6 +33,8 @@ pub(super) async fn render_text(
     }
 }
 
+/// Checks does render return a message-template's falsey value, other returned value is treated as true.
+/// Renders that finish with templates result in this function returning error
 pub(super) async fn render_bool(
     content: &str,
     context: &TemplateContext<'_>,
@@ -43,24 +45,10 @@ pub(super) async fn render_bool(
     {
         ExecutionResult::Value(Value::Bool(value)) => Ok(value),
         ExecutionResult::Value(Value::Null) => Ok(false),
-        ExecutionResult::Value(value) => {
-            let text = value.to_string();
-            let trimmed = text.trim();
-            if trimmed.is_empty() {
-                Ok(false)
-            } else {
-                bool::from_str(trimmed)
-                    .map_err(|err| RenderError(RenderErrorKind::BoolConversion(err)))
-            }
-        }
-        ExecutionResult::Template(output) => {
-            let trimmed = output.trim();
-            if trimmed.is_empty() {
-                Ok(false)
-            } else {
-                bool::from_str(trimmed)
-                    .map_err(|err| RenderError(RenderErrorKind::BoolConversion(err)))
-            }
-        }
+        ExecutionResult::Value(Value::Integer(value)) => Ok(value != 0),
+        ExecutionResult::Value(Value::Float(value)) => Ok(value != 0.0),
+        ExecutionResult::Value(_) => Ok(true),
+        ExecutionResult::Template(output) => bool::from_str(output.trim())
+            .map_err(|err| RenderError(RenderErrorKind::BoolConversion(err))),
     }
 }
