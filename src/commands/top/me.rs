@@ -46,24 +46,10 @@ pub async fn run(
         .into_iter()
         .enumerate()
         .map(|(index, (user_id, score))| {
-            let summary = if raw_position <= (index as u32) {
-                format!(
-                    "You are **{}** messages behind **{}** place",
-                    user_score.saturating_sub(score),
-                    index + 1
-                )
-            } else {
-                format!(
-                    "You need **{}** messages to be **{}**",
-                    score.saturating_sub(user_score),
-                    index + 1
-                )
-            };
             json!({
                 "place": index + 1,
                 "user_id": user_id,
                 "score": score,
-                "summary": summary,
             })
         })
         .collect();

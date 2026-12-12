@@ -2,10 +2,12 @@ use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
 use crate::message_packs::{MessageContextExt, MessageKey};
+use crate::models::case::CaseActionType;
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
 use message_template::context;
+use serde_json::json;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
@@ -65,7 +67,7 @@ pub async fn run(
         .await?;
 
     let mut total = 0;
-    let mut footer = vec![];
+    let mut counts_data = Vec::with_capacity(counts.len());
 
     for result in counts {
         if let Some(action_type) = action_type {
@@ -73,28 +75,20 @@ pub async fn run(
                 total += result.count;
             }
         } else {
-            total += result.count
+            total += result.count;
         }
 
-        footer.push(format!(
-            "{}: {}",
-            match result.action {
-                7 => "Mutes",
-                1 => "Warns",
-                4 => "Bans",
-                6 => "Kicks",
-                _ => "???",
-            },
-            result.count
-        ));
+        counts_data.push(json!({
+            "action": format!("{:?}", CaseActionType::from(result.action)),
+            "count": result.count,
+        }));
     }
 
-    let fields: Vec<_> = case_list.iter().map(|case| case.to_field()).collect();
     let cases_data: Vec<_> = case_list
         .into_iter()
         .map(|case| case.to_template_data())
         .collect();
-    let footer_text = footer.join(" | ");
+    let cases_count = cases_data.len();
 
     let pages = if total % 6 == 0 {
         total / 6
@@ -132,7 +126,8 @@ pub async fn run(
 
     let template_context = context! {
         "cases": cases_data,
-        "footer": footer_text,
+        "cases_count": cases_count,
+        "counts": counts_data,
         "page": page,
         "pages": pages,
         "total": total,
@@ -140,16 +135,12 @@ pub async fn run(
     .with_interaction(&interaction.orginal, &context.db, guild_id)
     .with_member(*member_id, resolved_target.as_ref(), &discord_http);
 
-    let mut response = config
-        .message_packs
-        .render_message(MessageKey::CommandsCaseList, &template_context)
-        .slot("pagination", pagination_row.clone())
-        .await?;
-
-    if let Some(embed) = response.embeds.as_mut().and_then(|e| e.first_mut()) {
-        embed.fields.extend(fields);
-        response.components = Some(vec![pagination_row]);
-    }
-
-    Ok((response, None))
+    Ok((
+        config
+            .message_packs
+            .render_message(MessageKey::CommandsCaseList, &template_context)
+            .slot("pagination", pagination_row)
+            .await?,
+        None,
+    ))
 }

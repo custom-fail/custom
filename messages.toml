@@ -62,7 +62,8 @@ type = "text-display"
 content = """
 You are **{{ user_position }}** with **{{ user_score }}** messages
 
-{{ for rank in leaderboard }}{{ rank.summary + "\n" }}{{ end }}"""
+{{ for rank in leaderboard }}{{ if user_position <= rank.place }}You are **{{ user_score - rank.score }}** messages behind **{{ rank.place }}** place{{ else }}You need **{{ rank.score - user_score }}** messages to be **{{ rank.place }}**{{ end }}
+{{ end }}"""
 
 [["commands.top.me".components.components]]
 type = "text-display"
@@ -88,9 +89,22 @@ include = "case.moderation-log"
 content = "**Removed case**"
 ephemeral = true
 
+["commands.case.list"]
+components = [
+  { type = "slot", name = "pagination" },
+]
+
 [["commands.case.list".embeds]]
 author = { text = "{{ member().username }} {{ member_id }}", icon_url = "{{ member().avatar }}" }
-footer = { text = "{{ footer }}" }
+footer = { text = '{{ let first = true }}{{ for item in counts }}{{ if !first }} | {{ end }}{{ first = false }}{{ if item.action == "Timeout" }}Mutes{{ else if item.action == "Warn" }}Warns{{ else if item.action == "Ban" }}Bans{{ else if item.action == "Kick" }}Kicks{{ else }}???{{ end }}: {{ item.count }}{{ end }}' }
+fields = [
+  { name = "{{ if cases_count <= 0 }}{{ return }}{{ end }}**Case #{{ cases[0].index }} - {{ cases[0].action }}**", value = "{{ if cases[0].reason }}{{ cases[0].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if cases_count <= 1 }}{{ return }}{{ end }}**Case #{{ cases[1].index }} - {{ cases[1].action }}**", value = "{{ if cases[1].reason }}{{ cases[1].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if cases_count <= 2 }}{{ return }}{{ end }}**Case #{{ cases[2].index }} - {{ cases[2].action }}**", value = "{{ if cases[2].reason }}{{ cases[2].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if cases_count <= 3 }}{{ return }}{{ end }}**Case #{{ cases[3].index }} - {{ cases[3].action }}**", value = "{{ if cases[3].reason }}{{ cases[3].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if cases_count <= 4 }}{{ return }}{{ end }}**Case #{{ cases[4].index }} - {{ cases[4].action }}**", value = "{{ if cases[4].reason }}{{ cases[4].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if cases_count <= 5 }}{{ return }}{{ end }}**Case #{{ cases[5].index }} - {{ cases[5].action }}**", value = "{{ if cases[5].reason }}{{ cases[5].reason }}{{ else }}None{{ end }}" },
+]
 
 ["commands.moderation.execute"]
 include = "case.moderation-log"
@@ -102,7 +116,7 @@ description = """
 **Moderator:** <@{{ moderator_id }}>
 **Action:** {{ case.action }}{{ if case.duration }}
 **Duration:** {{ case.duration }}{{ end }}
-**Reason:** {{ case.reason }}"""
+**Reason:** {{ if case.reason }}{{ case.reason }}{{ else }}None{{ end }}"""
 author = { text = "{{ if guild().name }}{{ guild().name }}{{ else }}{{ guild_id }}{{ end }}", icon_url = "{{ return guild().icon }}" }
 footer = { text = "Case #{{ case.index }}" }
 timestamp = "{{ case.created_at_secs }}"
@@ -112,7 +126,7 @@ description = """
 **Member:** <@{{ member_id }}>
 **Action:** {{ case.action }}{{ if case.duration }}
 **Duration:** {{ case.duration }}{{ end }}
-**Reason:** {{ case.reason }}"""
+**Reason:** {{ if case.reason }}{{ case.reason }}{{ else }}None{{ end }}"""
 author = { text = "{{ moderator().username }} {{ moderator_id }}", icon_url = "{{ moderator().avatar }}" }
 footer = { text = "Case #{{ case.index }}" }
 timestamp = "{{ case.created_at_secs }}"

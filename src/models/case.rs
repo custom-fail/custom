@@ -2,7 +2,6 @@ use humantime::format_duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as JsonValue, json};
 use std::time::Duration as StdDuration;
-use twilight_model::channel::message::embed::EmbedField;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
@@ -70,20 +69,11 @@ impl Case {
             "member_id": self.member_id,
             "moderator_id": self.moderator_id,
             "action": format!("{:?}", self.action),
-            "reason": self.reason.as_deref().unwrap_or("None"),
+            "reason": self.reason,
             "duration": self.duration.map(|d| format_duration(StdDuration::from_secs(d as u64)).to_string()),
             "created_at": self.created_at,
             "created_at_secs": self.created_at / 1000,
             "removed": self.removed,
         })
-    }
-
-    pub fn to_field(&self) -> EmbedField {
-        let reason = self.reason.to_owned().unwrap_or_else(|| "None".to_string());
-        EmbedField {
-            inline: false,
-            name: format!("**Case #{} - {:?}**", self.index, self.action),
-            value: reason,
-        }
     }
 }

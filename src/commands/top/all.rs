@@ -38,7 +38,6 @@ pub async fn run(
                 "place": index + 1,
                 "user_id": user_id,
                 "score": score,
-                "summary": JsonValue::Null,
             })
         })
         .collect();
