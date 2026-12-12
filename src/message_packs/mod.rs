@@ -18,7 +18,7 @@ pub type MessagePack = HashMap<MessageKey, Message>;
 
 pub struct MessagePacksManager {
     pub default: MessagePack,
-    pub custom: HashMap<String, MessagePack>,
+    pub custom: HashMap<u64, MessagePack>,
 }
 
 const DEFAULT_MESSAGE_PACK_TOML: &str = include_str!("../../messages.toml");
@@ -41,12 +41,12 @@ fn parse_message_pack(raw: &str) -> Result<MessagePack, String> {
     Ok(parsed)
 }
 
-fn parse_custom_message_pack(pack_name: &str, raw: &str) -> MessagePack {
+fn parse_custom_message_pack(pack_id: u64, raw: &str) -> MessagePack {
     let table = match toml::from_str::<toml::Table>(raw) {
         Ok(table) => table,
         Err(error) => {
             error!(
-                pack = %pack_name,
+                pack_id,
                 %error,
                 "skipping unparseable message pack from database"
             );
@@ -58,7 +58,7 @@ fn parse_custom_message_pack(pack_name: &str, raw: &str) -> MessagePack {
     for (message_key, value) in table {
         let Some(key) = MessageKey::from_key(&message_key) else {
             error!(
-                pack = %pack_name,
+                pack_id,
                 message = %message_key,
                 "skipping unknown message key in message pack"
             );
@@ -71,7 +71,7 @@ fn parse_custom_message_pack(pack_name: &str, raw: &str) -> MessagePack {
             }
             Err(error) => {
                 error!(
-                    pack = %pack_name,
+                    pack_id,
                     message = %message_key,
                     %error,
                     "skipping invalid message entry in message pack"
@@ -88,7 +88,7 @@ fn load_default() -> MessagePack {
         .expect("Cannot parse bundled default message configuration")
 }
 
-async fn load_custom_from_db(db: &Database) -> HashMap<String, MessagePack> {
+async fn load_custom_from_db(db: &Database) -> HashMap<u64, MessagePack> {
     let rows = match db.get_message_packs().await {
         Ok(rows) => rows,
         Err(error) => {
@@ -101,24 +101,24 @@ async fn load_custom_from_db(db: &Database) -> HashMap<String, MessagePack> {
     };
 
     let mut custom = HashMap::new();
-    for (name, raw) in rows {
-        let pack = parse_custom_message_pack(&name, &raw);
+    for (id, raw) in rows {
+        let pack = parse_custom_message_pack(id, &raw);
         if !pack.is_empty() {
             info!(
-                pack = %name,
+                pack_id = id,
                 messages = pack.len(),
                 "loaded message pack from database"
             );
-            custom.insert(name, pack);
+            custom.insert(id, pack);
         }
     }
 
     custom
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GuildMessagePack {
-    pub name: String,
+    pub id: u64,
     pub messages: u64,
 }
 

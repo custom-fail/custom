@@ -107,7 +107,7 @@ impl MessagePacksManager {
             .iter()
             .filter(|entry| entry.contains(key))
             .find_map(|entry| {
-                let pack = self.custom.get(&entry.name)?;
+                let pack = self.custom.get(&entry.id)?;
                 pack.contains_key(&key).then_some(pack)
             })
             .unwrap_or(&self.default)

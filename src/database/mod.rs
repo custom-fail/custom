@@ -137,7 +137,8 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             bitfield TEXT NOT NULL
         )",
         "CREATE TABLE IF NOT EXISTS message_packs (
-            name TEXT PRIMARY KEY,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
             data TEXT NOT NULL
         )",
     ];
@@ -202,7 +203,8 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             bitfield TEXT NOT NULL
         )",
         "CREATE TABLE IF NOT EXISTS message_packs (
-            name TEXT PRIMARY KEY,
+            id BIGSERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
             data TEXT NOT NULL
         )",
     ];
