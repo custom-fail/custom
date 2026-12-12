@@ -26,8 +26,6 @@ use super::{
 };
 use template::render_option;
 
-/// Combines a secondary rendered message (such as an `include`d template) onto a primary response,
-/// preserving Discord Components V2 rules (`IS_COMPONENTS_V2` cannot be combined with `content`/`embeds`).
 fn merge_rendered_message(target: &mut InteractionResponseData, extra: InteractionResponseData) {
     let target_is_v2 = target
         .flags
@@ -181,8 +179,6 @@ pub struct RenderBuilder<'a> {
 }
 
 impl RenderBuilder<'_> {
-    /// Binds logical `action` keys to protected Discord `custom_id`s.
-    /// Any action not bound here falls back to `custom_id: Some("none")`.
     #[allow(dead_code)]
     pub fn actions<I, K, V>(mut self, actions: I) -> Self
     where
@@ -194,7 +190,6 @@ impl RenderBuilder<'_> {
         self
     }
 
-    /// Binds a named component slot (e.g. a dynamic `SelectMenu` ActionRow).
     pub fn slot(mut self, name: impl Into<String>, component: DiscordComponent) -> Self {
         self.bindings = self.bindings.slot(name, component);
         self
