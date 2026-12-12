@@ -4,8 +4,28 @@ use twilight_model::channel::message::{
     embed::{EmbedAuthor, EmbedFooter},
 };
 
+use super::MessageKey;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(untagged)]
+pub enum MessageInclude {
+    Single(MessageKey),
+    Multiple(Vec<MessageKey>),
+}
+
+impl MessageInclude {
+    pub fn keys(&self) -> &[MessageKey] {
+        match self {
+            Self::Single(key) => std::slice::from_ref(key),
+            Self::Multiple(keys) => keys.as_slice(),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Message {
+    #[serde(default)]
+    pub include: Option<MessageInclude>,
     pub content: Option<String>,
     #[serde(default)]
     pub ephemeral: bool,

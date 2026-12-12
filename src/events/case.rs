@@ -62,11 +62,17 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
         .with_case(&case, &context.db, &discord_http)
         .with_moderator(moderator.id, Some(&moderator), &discord_http);
 
-    let case_message = guild_config
-        .message_packs
-        .render_message(MessageKey::CaseModerationLog, &template_context)
-        .await
-        .map_err(|_| ())?;
+    let log_case = match moderation_config.logs_channel {
+        Some(channel_id) => Some((
+            channel_id,
+            guild_config
+                .message_packs
+                .render_message(MessageKey::CaseModerationLog, &template_context)
+                .await
+                .map_err(|_| ())?,
+        )),
+        None => None,
+    };
 
     let dm_case = if moderation_config.dm_case {
         let dm_message = guild_config
@@ -81,13 +87,7 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
 
     context
         .db
-        .create_case(
-            discord_http.clone(),
-            case,
-            case_message,
-            dm_case,
-            moderation_config.logs_channel,
-        )
+        .create_case(discord_http.clone(), case, log_case, dm_case)
         .await
         .map_err(|_| ())?;
 

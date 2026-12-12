@@ -73,14 +73,18 @@ type = "text-display"
 content = "{{ if !user_before_score }}{{ return }}{{ end }}**{{ user_before_score }}** messages for user before (to you)"
 
 ["commands.case.details"]
+include = "case.moderation-log"
 
 ["commands.case.last"]
+include = "case.moderation-log"
 
 ["commands.case.edit"]
+include = "case.moderation-log"
 content = "**Case updated**"
 ephemeral = true
 
 ["commands.case.remove"]
+include = "case.moderation-log"
 content = "**Removed case**"
 ephemeral = true
 
@@ -88,27 +92,8 @@ ephemeral = true
 author = { text = "{{ member().username }} {{ member_id }}", icon_url = "{{ member().avatar }}" }
 footer = { text = "{{ footer }}" }
 
-["commands.warn"]
-content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
-ephemeral = true
-
-["commands.mute"]
-content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
-ephemeral = true
-
-["commands.timeout"]
-content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
-ephemeral = true
-
-["commands.kick"]
-content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
-ephemeral = true
-
-["commands.ban"]
-content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
-ephemeral = true
-
 ["commands.moderation.execute"]
+include = "case.moderation-log"
 content = "{{ if !has_error }}{{ return }}{{ end }}Action status: {{ action_status }}\nCase status: {{ case_status }}"
 ephemeral = true
 

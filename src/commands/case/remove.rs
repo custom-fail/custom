@@ -1,7 +1,6 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
-use crate::message_packs::render::append_rendered_message;
 use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
 use crate::{get_option, get_required_option};
@@ -34,16 +33,10 @@ pub async fn run(
         &discord_http,
     );
 
-    let case_message = config
-        .message_packs
-        .render_message(MessageKey::CaseModerationLog, &template_context)
-        .await?;
-
-    let mut response = config
+    let response = config
         .message_packs
         .render_message(MessageKey::CommandsCaseRemove, &template_context)
         .await?;
-    append_rendered_message(&mut response, case_message);
 
     Ok((response, None))
 }

@@ -75,9 +75,8 @@ impl Database {
         &self,
         discord_http: Arc<twilight_http::Client>,
         case: Case,
-        case_message: InteractionResponseData,
+        log_case: Option<(Id<ChannelMarker>, InteractionResponseData)>,
         dm_case: Option<(Id<UserMarker>, InteractionResponseData)>,
-        logs: Option<Id<ChannelMarker>>,
     ) -> Result<(), Error> {
         let action: u8 = case.action.clone().into();
 
@@ -97,7 +96,7 @@ impl Database {
         .execute(&self.pool)
         .await?;
 
-        if let Some(channel_id) = logs {
+        if let Some((channel_id, case_message)) = log_case {
             send_rendered_message(&discord_http, channel_id, &case_message).await?;
         }
 

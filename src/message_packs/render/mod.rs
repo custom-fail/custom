@@ -7,6 +7,8 @@ mod template;
 pub use bindings::ComponentBindings;
 pub use error::{RenderError, RenderErrorKind};
 
+use std::{future::Future, pin::Pin};
+
 use message_template::Context as TemplateContext;
 use twilight_model::{
     channel::message::{
@@ -21,18 +23,23 @@ use super::{
 };
 use template::render_option;
 
-/// Appends a rendered secondary message (such as `case.moderation-log`) onto a primary response,
+/// Combines a secondary rendered message (such as an `include`d template) onto a primary response,
 /// preserving Discord Components V2 rules (`IS_COMPONENTS_V2` cannot be combined with `content`/`embeds`).
-pub fn append_rendered_message(
-    target: &mut InteractionResponseData,
-    extra: InteractionResponseData,
-) {
+fn merge_rendered_message(target: &mut InteractionResponseData, extra: InteractionResponseData) {
     let target_is_v2 = target
         .flags
         .is_some_and(|f| f.contains(MessageFlags::IS_COMPONENTS_V2));
     let extra_is_v2 = extra
         .flags
         .is_some_and(|f| f.contains(MessageFlags::IS_COMPONENTS_V2));
+
+    if let Some(extra_flags) = extra.flags
+        && extra_flags.contains(MessageFlags::EPHEMERAL)
+    {
+        let mut flags = target.flags.unwrap_or_else(MessageFlags::empty);
+        flags.insert(MessageFlags::EPHEMERAL);
+        target.flags = Some(flags);
+    }
 
     if target_is_v2 || extra_is_v2 {
         let mut flags = target.flags.unwrap_or_else(MessageFlags::empty);
@@ -62,6 +69,17 @@ pub fn append_rendered_message(
             components.extend(extra_components);
         }
     } else {
+        if let Some(extra_content) = extra.content
+            && !extra_content.is_empty()
+        {
+            match &mut target.content {
+                Some(content) if !content.is_empty() => {
+                    content.push('\n');
+                    content.push_str(&extra_content);
+                }
+                _ => target.content = Some(extra_content),
+            }
+        }
         if let Some(extra_embeds) = extra.embeds {
             target
                 .embeds
@@ -91,8 +109,38 @@ impl MessagePacksManager {
             .or_else(|| self.default.get(&key))
     }
 
-    pub fn has_message(&self, guild_packs: &GuildMessagePacks, key: MessageKey) -> bool {
-        self.get_message(guild_packs, key).is_some()
+    fn render_key<'a>(
+        &'a self,
+        guild_packs: &'a GuildMessagePacks,
+        key: MessageKey,
+        bindings: &'a ComponentBindings,
+        data: &'a TemplateContext<'a>,
+        visited: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<InteractionResponseData, RenderError>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            if (visited & key.bit()) != 0 {
+                return Err(RenderError(RenderErrorKind::CyclicInclude(key)));
+            }
+            let visited = visited | key.bit();
+
+            let message = self
+                .get_message(guild_packs, key)
+                .ok_or(RenderError(RenderErrorKind::InvalidMessage(key)))?;
+
+            let mut rendered = message.render(data, bindings).await?;
+
+            if let Some(include) = &message.include {
+                for &included_key in include.keys() {
+                    let extra = self
+                        .render_key(guild_packs, included_key, bindings, data, visited)
+                        .await?;
+                    merge_rendered_message(&mut rendered, extra);
+                }
+            }
+
+            Ok(rendered)
+        })
     }
 
     pub async fn render_message(
@@ -112,19 +160,11 @@ impl MessagePacksManager {
         bindings: ComponentBindings,
         data: &TemplateContext<'_>,
     ) -> Result<InteractionResponseData, RenderError> {
-        let message = self
-            .get_message(guild_packs, key)
-            .ok_or(RenderError(RenderErrorKind::InvalidMessage(key)))?;
-
-        message.render(data, &bindings).await
+        self.render_key(guild_packs, key, &bindings, data, 0).await
     }
 }
 
 impl GuildMessagePacks {
-    pub fn has_message(&self, key: MessageKey) -> bool {
-        MessagePacksManager::global().has_message(self, key)
-    }
-
     pub async fn render_message(
         &self,
         key: MessageKey,

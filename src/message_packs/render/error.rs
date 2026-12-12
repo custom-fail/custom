@@ -6,6 +6,7 @@ use super::super::MessageKey;
 pub enum RenderErrorKind {
     Template(String),
     InvalidMessage(MessageKey),
+    CyclicInclude(MessageKey),
     BoolConversion(ParseBoolError),
     MissingButtonBinding(String),
     InvalidButtonConfiguration(String),
@@ -21,6 +22,9 @@ impl fmt::Display for RenderError {
             RenderErrorKind::Template(err) => write!(f, "{err}"),
             RenderErrorKind::InvalidMessage(name) => {
                 write!(f, "Cannot find matching message for {name}")
+            }
+            RenderErrorKind::CyclicInclude(name) => {
+                write!(f, "Cyclic message include detected for {name}")
             }
             RenderErrorKind::BoolConversion(output) => {
                 write!(f, "{output} while converting to boolean")
