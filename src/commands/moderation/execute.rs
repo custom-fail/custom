@@ -43,14 +43,13 @@ pub async fn run(
     let resolved_target = interaction
         .orginal
         .resolved()
-        .and_then(|resolved| resolved.users.get(&target_id))
-        .cloned();
+        .and_then(|resolved| resolved.users.get(&target_id));
 
-    extract!(interaction.orginal, guild_id, member);
+    extract!(&interaction.orginal, guild_id, member);
+    let guild_id = *guild_id;
     extract!(&member, user);
 
     let user_id = user.id;
-    let moderator_user = user.clone();
 
     let reason = get_option!(
         interaction.options.get("reason"),
@@ -63,14 +62,9 @@ pub async fn run(
 
     let moderation_config = &config.moderation.ok_or("This module is disabled")?;
 
-    let target_member = get_target_member(&discord_http, guild_id, target_id)
+    let mut target_member = get_target_member(&discord_http, guild_id, target_id)
         .await
         .map_err(Error::from)?;
-
-    let target_user = target_member
-        .as_ref()
-        .map(|member| member.user.clone())
-        .or(resolved_target);
 
     if let Some(target_member) = &target_member {
         if !check_position(&context.db, guild_id, target_member, member).await? {
@@ -115,7 +109,8 @@ pub async fn run(
                 ));
             }
 
-            let mut roles = target_member
+            let roles = &mut target_member
+                .as_mut()
                 .ok_or(
                     "You can mute only user server members (User left or didn't join this server)",
                 )?
@@ -128,7 +123,7 @@ pub async fn run(
 
             discord_http
                 .update_guild_member(config.guild_id, target_id)
-                .roles(&roles)
+                .roles(roles)
                 .await
                 .map_err(Error::from)?;
 
@@ -178,11 +173,16 @@ pub async fn run(
         _ => None,
     };
 
+    let target_user = target_member
+        .as_ref()
+        .map(|member| &member.user)
+        .or(resolved_target);
+
     let mut template_context = TemplateContext::new()
         .with_case(&case, &context.db, &discord_http)
-        .with_user(&moderator_user)
-        .with_moderator(moderator_user.id, Some(&moderator_user), &discord_http)
-        .with_member(target_id, target_user.as_ref(), &discord_http);
+        .with_user(user)
+        .with_moderator(user.id, Some(user), &discord_http)
+        .with_member(target_id, target_user, &discord_http);
 
     let log_case = match moderation_config.logs_channel {
         Some(channel_id) => Some((
@@ -313,7 +313,7 @@ async fn check_position(
     db: &Database,
     guild_id: Id<GuildMarker>,
     target_member: &Member,
-    member: PartialMember,
+    member: &PartialMember,
 ) -> Result<bool, Error> {
     let guild = db.get_guild(guild_id).await?;
 

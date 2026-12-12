@@ -69,9 +69,9 @@ pub struct TextIcon {
 impl From<TextIcon> for EmbedAuthor {
     fn from(icon: TextIcon) -> Self {
         EmbedAuthor {
-            icon_url: icon.icon_url.clone(),
+            icon_url: icon.icon_url,
             name: icon.text,
-            proxy_icon_url: icon.icon_url,
+            proxy_icon_url: None,
             url: None,
         }
     }
@@ -80,8 +80,8 @@ impl From<TextIcon> for EmbedAuthor {
 impl From<TextIcon> for EmbedFooter {
     fn from(icon: TextIcon) -> Self {
         EmbedFooter {
-            icon_url: icon.icon_url.clone(),
-            proxy_icon_url: icon.icon_url,
+            icon_url: icon.icon_url,
+            proxy_icon_url: None,
             text: icon.text,
         }
     }

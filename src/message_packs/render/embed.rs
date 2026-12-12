@@ -46,7 +46,7 @@ impl Embed {
                 .await?
                 .map(|image| EmbedImage {
                     height: None,
-                    proxy_url: Some(image.clone()),
+                    proxy_url: None,
                     url: image,
                     width: None,
                     content_type: None,
@@ -60,7 +60,7 @@ impl Embed {
                 .await?
                 .map(|thumbnail| EmbedThumbnail {
                     height: None,
-                    proxy_url: Some(thumbnail.clone()),
+                    proxy_url: None,
                     url: thumbnail,
                     width: None,
                 }),
@@ -78,7 +78,7 @@ impl Embed {
                 .await?
                 .map(|video| EmbedVideo {
                     height: None,
-                    proxy_url: Some(video.clone()),
+                    proxy_url: None,
                     url: Some(video),
                     width: None,
                     content_type: None,
