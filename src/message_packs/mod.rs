@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fs, sync::OnceLock};
+use std::{collections::HashMap, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};
 use tracing::{error, info, warn};
@@ -21,8 +21,7 @@ pub struct MessagePacksManager {
     pub custom: HashMap<String, MessagePack>,
 }
 
-const DEFAULT_MESSAGES: &str = include_str!("../../messages.toml");
-const DEFAULT_PACK_PATH: &str = "./messages.toml";
+const DEFAULT_MESSAGE_PACK_TOML: &str = include_str!("../../messages.toml");
 
 static MESSAGE_PACKS: OnceLock<MessagePacksManager> = OnceLock::new();
 
@@ -84,33 +83,9 @@ fn parse_custom_message_pack(pack_name: &str, raw: &str) -> MessagePack {
     parsed
 }
 
-fn load_default(path: Option<String>) -> MessagePack {
-    let path = path
-        .or_else(|| std::env::var("MESSAGES_PATH").ok())
-        .unwrap_or_else(|| DEFAULT_PACK_PATH.to_string());
-
-    match fs::read_to_string(&path) {
-        Ok(file) => {
-            info!(path = %path, "loaded default message pack");
-            parse_message_pack(&file).unwrap_or_else(|err| panic!("Cannot parse {path}: {err}"))
-        }
-        Err(error) => {
-            if error.kind() == std::io::ErrorKind::NotFound {
-                warn!(
-                    path = %path,
-                    "message pack file not found, falling back to bundled defaults"
-                );
-            } else {
-                error!(
-                    path = %path,
-                    %error,
-                    "cannot read message pack file, falling back to bundled defaults"
-                );
-            }
-            parse_message_pack(DEFAULT_MESSAGES)
-                .expect("Cannot parse bundled default message configuration")
-        }
-    }
+fn load_default() -> MessagePack {
+    parse_message_pack(DEFAULT_MESSAGE_PACK_TOML)
+        .expect("Cannot parse bundled default message configuration")
 }
 
 async fn load_custom_from_db(db: &Database) -> HashMap<String, MessagePack> {
@@ -148,14 +123,6 @@ pub struct GuildMessagePack {
 }
 
 impl GuildMessagePack {
-    #[allow(dead_code)]
-    pub fn new(name: impl Into<String>, messages: u64) -> Self {
-        Self {
-            name: name.into(),
-            messages,
-        }
-    }
-
     pub const fn contains(&self, key: MessageKey) -> bool {
         (self.messages & key.bit()) != 0
     }
@@ -179,14 +146,14 @@ pub async fn init(db: &Database) -> &'static MessagePacksManager {
 
 impl MessagePacksManager {
     async fn load_with_db(db: &Database) -> Self {
-        let default = load_default(None);
+        let default = load_default();
         let custom = load_custom_from_db(db).await;
         Self { default, custom }
     }
 
     pub fn global() -> &'static Self {
         MESSAGE_PACKS.get_or_init(|| Self {
-            default: load_default(None),
+            default: load_default(),
             custom: HashMap::new(),
         })
     }
