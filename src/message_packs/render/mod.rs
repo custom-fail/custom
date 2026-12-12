@@ -21,7 +21,7 @@ use twilight_model::{
 };
 
 use super::{
-    GuildMessagePacks, MessageKey, MessagePacksManager,
+    GuildMessagePacks, MessageKey, MessagePack, MessagePacksManager,
     message::{Message, MessageComponent},
 };
 use template::render_option;
@@ -97,22 +97,33 @@ fn merge_rendered_message(target: &mut InteractionResponseData, extra: Interacti
 }
 
 impl MessagePacksManager {
-    fn get_message<'a>(
+    fn resolve_pack<'a>(
         &'a self,
         guild_packs: &GuildMessagePacks,
         key: MessageKey,
-    ) -> Option<&'a Message> {
+    ) -> &'a MessagePack {
         guild_packs
             .0
             .iter()
             .filter(|entry| entry.contains(key))
-            .find_map(|entry| self.custom.get(&entry.name)?.get(&key))
-            .or_else(|| self.default.get(&key))
+            .find_map(|entry| {
+                let pack = self.custom.get(&entry.name)?;
+                pack.contains_key(&key).then_some(pack)
+            })
+            .unwrap_or(&self.default)
+    }
+
+    fn get_message_from_pack<'a>(
+        &'a self,
+        pack: &'a MessagePack,
+        key: MessageKey,
+    ) -> Option<&'a Message> {
+        pack.get(&key).or_else(|| self.default.get(&key))
     }
 
     fn render_key<'a>(
         &'a self,
-        guild_packs: &'a GuildMessagePacks,
+        pack: &'a MessagePack,
         key: MessageKey,
         bindings: &'a ComponentBindings,
         data: &'a TemplateContext<'a>,
@@ -126,7 +137,7 @@ impl MessagePacksManager {
             let visited = visited | key.bit();
 
             let message = self
-                .get_message(guild_packs, key)
+                .get_message_from_pack(pack, key)
                 .ok_or(RenderError(RenderErrorKind::InvalidMessage(key)))?;
 
             let mut rendered = message.render(data, bindings).await?;
@@ -134,7 +145,7 @@ impl MessagePacksManager {
             if let Some(include) = &message.include {
                 for &included_key in include.keys() {
                     let extra = self
-                        .render_key(guild_packs, included_key, bindings, data, visited)
+                        .render_key(pack, included_key, bindings, data, visited)
                         .await?;
                     merge_rendered_message(&mut rendered, extra);
                 }
@@ -202,8 +213,9 @@ impl<'a> IntoFuture for RenderBuilder<'a> {
 
     fn into_future(self) -> Self::IntoFuture {
         Box::pin(async move {
+            let pack = self.manager.resolve_pack(self.guild_packs, self.key);
             self.manager
-                .render_key(self.guild_packs, self.key, &self.bindings, self.data, 0)
+                .render_key(pack, self.key, &self.bindings, self.data, 0)
                 .await
         })
     }
