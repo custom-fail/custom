@@ -4,11 +4,14 @@ mod embed;
 mod error;
 mod template;
 
-pub use bindings::ComponentBindings;
 pub use error::{RenderError, RenderErrorKind};
 
-use std::{future::Future, pin::Pin};
+use std::{
+    future::{Future, IntoFuture},
+    pin::Pin,
+};
 
+use bindings::ComponentBindings;
 use message_template::Context as TemplateContext;
 use twilight_model::{
     channel::message::{
@@ -143,47 +146,71 @@ impl MessagePacksManager {
         })
     }
 
-    pub async fn render_message(
-        &self,
-        guild_packs: &GuildMessagePacks,
+    pub fn render_message<'a>(
+        &'a self,
+        guild_packs: &'a GuildMessagePacks,
         key: MessageKey,
-        data: &TemplateContext<'_>,
-    ) -> Result<InteractionResponseData, RenderError> {
-        self.render_message_with_bindings(guild_packs, key, ComponentBindings::default(), data)
-            .await
-    }
-
-    pub async fn render_message_with_bindings(
-        &self,
-        guild_packs: &GuildMessagePacks,
-        key: MessageKey,
-        bindings: ComponentBindings,
-        data: &TemplateContext<'_>,
-    ) -> Result<InteractionResponseData, RenderError> {
-        self.render_key(guild_packs, key, &bindings, data, 0).await
+        data: &'a TemplateContext<'a>,
+    ) -> RenderBuilder<'a> {
+        RenderBuilder {
+            manager: self,
+            guild_packs,
+            key,
+            data,
+            bindings: ComponentBindings::default(),
+        }
     }
 }
 
 impl GuildMessagePacks {
-    pub async fn render_message(
-        &self,
+    pub fn render_message<'a>(
+        &'a self,
         key: MessageKey,
-        data: &TemplateContext<'_>,
-    ) -> Result<InteractionResponseData, RenderError> {
-        MessagePacksManager::global()
-            .render_message(self, key, data)
-            .await
+        data: &'a TemplateContext<'a>,
+    ) -> RenderBuilder<'a> {
+        MessagePacksManager::global().render_message(self, key, data)
+    }
+}
+
+pub struct RenderBuilder<'a> {
+    manager: &'a MessagePacksManager,
+    guild_packs: &'a GuildMessagePacks,
+    key: MessageKey,
+    data: &'a TemplateContext<'a>,
+    bindings: ComponentBindings,
+}
+
+impl RenderBuilder<'_> {
+    /// Binds logical `action` keys to protected Discord `custom_id`s.
+    /// Any action not bound here falls back to `custom_id: Some("none")`.
+    #[allow(dead_code)]
+    pub fn actions<I, K, V>(mut self, actions: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<String>,
+    {
+        self.bindings = self.bindings.actions(actions);
+        self
     }
 
-    pub async fn render_message_with_bindings(
-        &self,
-        key: MessageKey,
-        bindings: ComponentBindings,
-        data: &TemplateContext<'_>,
-    ) -> Result<InteractionResponseData, RenderError> {
-        MessagePacksManager::global()
-            .render_message_with_bindings(self, key, bindings, data)
-            .await
+    /// Binds a named component slot (e.g. a dynamic `SelectMenu` ActionRow).
+    pub fn slot(mut self, name: impl Into<String>, component: DiscordComponent) -> Self {
+        self.bindings = self.bindings.slot(name, component);
+        self
+    }
+}
+
+impl<'a> IntoFuture for RenderBuilder<'a> {
+    type Output = Result<InteractionResponseData, RenderError>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send + 'a>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            self.manager
+                .render_key(self.guild_packs, self.key, &self.bindings, self.data, 0)
+                .await
+        })
     }
 }
 

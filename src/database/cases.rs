@@ -44,6 +44,9 @@ async fn send_rendered_message(
 ) -> Result<(), Error> {
     let mut request = discord_http.create_message(channel_id);
 
+    if let Some(allowed_mentions) = &message.allowed_mentions {
+        request = request.allowed_mentions(Some(allowed_mentions));
+    }
     if let Some(flags) = message.flags {
         let channel_flags = flags - MessageFlags::EPHEMERAL;
         if !channel_flags.is_empty() {

@@ -1,7 +1,6 @@
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
-use crate::message_packs::render::ComponentBindings;
 use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
@@ -131,8 +130,6 @@ pub async fn run(
         })],
     });
 
-    let bindings = ComponentBindings::new().slot("pagination", pagination_row.clone());
-
     let template_context = context! {
         "cases": cases_data,
         "footer": footer_text,
@@ -145,7 +142,8 @@ pub async fn run(
 
     let mut response = config
         .message_packs
-        .render_message_with_bindings(MessageKey::CommandsCaseList, bindings, &template_context)
+        .render_message(MessageKey::CommandsCaseList, &template_context)
+        .slot("pagination", pagination_row.clone())
         .await?;
 
     if let Some(embed) = response.embeds.as_mut().and_then(|e| e.first_mut()) {

@@ -2,55 +2,25 @@ use std::collections::HashMap;
 
 use twilight_model::channel::message::Component as DiscordComponent;
 
-/// Immutable button binding provided by application code.
-/// Templates can customize label, style, emoji, and placement, while `custom_id`
-/// (and an optional forced `disabled` state) remain controlled by code.
-#[derive(Clone, Debug)]
-pub struct ButtonBinding {
-    pub custom_id: String,
-    pub disabled: Option<bool>,
-}
-
-/// Code-controlled bindings for interactive buttons and dynamic component slots.
+/// Code-controlled bindings for interactive actions and dynamic component slots.
 #[derive(Default, Clone, Debug)]
 pub struct ComponentBindings {
-    pub(super) buttons: HashMap<String, ButtonBinding>,
+    pub(super) actions: HashMap<String, String>,
     pub(super) slots: HashMap<String, DiscordComponent>,
 }
 
 impl ComponentBindings {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Binds a logical button `action` key to a protected Discord `custom_id`.
+    /// Binds logical `action` keys to protected Discord `custom_id`s.
     #[allow(dead_code)]
-    pub fn button(mut self, action: impl Into<String>, custom_id: impl Into<String>) -> Self {
-        self.buttons.insert(
-            action.into(),
-            ButtonBinding {
-                custom_id: custom_id.into(),
-                disabled: None,
-            },
-        );
-        self
-    }
-
-    /// Binds a logical button `action` key to a protected `custom_id` and forces its `disabled` state.
-    #[allow(dead_code)]
-    pub fn button_with_disabled(
-        mut self,
-        action: impl Into<String>,
-        custom_id: impl Into<String>,
-        disabled: bool,
-    ) -> Self {
-        self.buttons.insert(
-            action.into(),
-            ButtonBinding {
-                custom_id: custom_id.into(),
-                disabled: Some(disabled),
-            },
-        );
+    pub fn actions<I, K, V>(mut self, actions: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<String>,
+    {
+        for (action, custom_id) in actions {
+            self.actions.insert(action.into(), custom_id.into());
+        }
         self
     }
 

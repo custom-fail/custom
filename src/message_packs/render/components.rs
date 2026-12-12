@@ -197,10 +197,6 @@ impl ButtonTemplate {
         };
 
         if let Some(action) = &self.action {
-            let binding = bindings.buttons.get(action).ok_or_else(|| {
-                RenderError(RenderErrorKind::MissingButtonBinding(action.clone()))
-            })?;
-
             if self.style == ButtonStyleTemplate::Link || self.url.is_some() {
                 return Err(RenderError(RenderErrorKind::InvalidButtonConfiguration(
                     format!("Bound button action '{action}' cannot use link style or url"),
@@ -208,8 +204,14 @@ impl ButtonTemplate {
             }
 
             return Ok(Some(Button {
-                custom_id: Some(binding.custom_id.clone()),
-                disabled: binding.disabled.unwrap_or(template_disabled),
+                custom_id: Some(
+                    bindings
+                        .actions
+                        .get(action)
+                        .cloned()
+                        .unwrap_or_else(|| "none".to_string()),
+                ),
+                disabled: template_disabled,
                 emoji,
                 id: None,
                 label,
@@ -232,15 +234,8 @@ impl ButtonTemplate {
             }));
         }
 
-        let custom_id = render_option(&self.custom_id, data).await?;
-        if custom_id.is_none() {
-            return Err(RenderError(RenderErrorKind::InvalidButtonConfiguration(
-                "Button must specify `action`, `url`, or `custom_id`".to_string(),
-            )));
-        }
-
         Ok(Some(Button {
-            custom_id,
+            custom_id: Some("none".to_string()),
             disabled: template_disabled,
             emoji,
             id: None,

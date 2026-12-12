@@ -148,8 +148,6 @@ pub struct ButtonTemplate {
     /// Logical action key bound by code (e.g. `"warn"`, `"next-page"`).
     /// When set, the button's `custom_id` is always supplied by code and cannot be overridden.
     pub action: Option<String>,
-    /// Static `custom_id` used only when neither `action` nor `url` is provided.
-    pub custom_id: Option<String>,
     pub label: Option<String>,
     pub emoji: Option<ButtonEmoji>,
     #[serde(default)]

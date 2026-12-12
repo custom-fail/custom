@@ -8,7 +8,6 @@ pub enum RenderErrorKind {
     InvalidMessage(MessageKey),
     CyclicInclude(MessageKey),
     BoolConversion(ParseBoolError),
-    MissingButtonBinding(String),
     InvalidButtonConfiguration(String),
     InvalidEmojiId(String),
 }
@@ -28,9 +27,6 @@ impl fmt::Display for RenderError {
             }
             RenderErrorKind::BoolConversion(output) => {
                 write!(f, "{output} while converting to boolean")
-            }
-            RenderErrorKind::MissingButtonBinding(action) => {
-                write!(f, "Missing bound custom_id for button action '{action}'")
             }
             RenderErrorKind::InvalidButtonConfiguration(msg) => write!(f, "{msg}"),
             RenderErrorKind::InvalidEmojiId(id) => write!(f, "Invalid custom emoji id '{id}'"),
