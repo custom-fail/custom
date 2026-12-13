@@ -36,7 +36,7 @@ pub async fn run(
         .map(|(index, (user_id, score))| {
             json!({
                 "place": index + 1,
-                "user_id": user_id,
+                "userId": user_id,
                 "score": score,
             })
         })
@@ -44,7 +44,7 @@ pub async fn run(
 
     let template_context = context! {
         "leaderboard": leaderboard,
-        "week_or_day": week_or_day,
+        "weekOrDay": week_or_day,
     }
     .with_interaction(&interaction.orginal, &context.db, guild_id);
 

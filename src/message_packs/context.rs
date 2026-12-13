@@ -24,7 +24,7 @@ fn user_to_value(user: &User) -> JsonValue {
     json!({
         "id": user.id,
         "username": user.name,
-        "global_name": user.global_name,
+        "globalName": user.global_name,
         "discriminator": user.discriminator,
         "avatar": get_avatar_url(user.avatar, user.id),
     })
@@ -34,7 +34,7 @@ fn unknown_user_value(id: Id<UserMarker>) -> JsonValue {
     json!({
         "id": id,
         "username": "Unknown",
-        "global_name": JsonValue::Null,
+        "globalName": JsonValue::Null,
         "discriminator": 0,
         "avatar": DEFAULT_AVATAR,
     })
@@ -146,7 +146,7 @@ pub trait MessageContextExt {
 
 impl MessageContextExt for TemplateContext<'_> {
     fn with_guild(mut self, db: &Database, guild_id: Id<GuildMarker>) -> Self {
-        self.insert("guild_id", guild_id);
+        self.insert("guildId", guild_id);
 
         let db = db.clone();
         let cache = Arc::new(OnceCell::new());
@@ -166,7 +166,7 @@ impl MessageContextExt for TemplateContext<'_> {
     }
 
     fn with_user(mut self, user: &User) -> Self {
-        register_user(&mut self, "user", "user_id", user.id, Some(user), None);
+        register_user(&mut self, "user", "userId", user.id, Some(user), None);
         self
     }
 
@@ -180,7 +180,7 @@ impl MessageContextExt for TemplateContext<'_> {
         match interaction.author() {
             Some(user) => self.with_user(user),
             None => {
-                self.insert_value("user_id", TemplateValue::Null);
+                self.insert_value("userId", TemplateValue::Null);
                 self.register_async_function("user", |_| async { Ok(TemplateValue::Null) });
                 self
             }
@@ -196,7 +196,7 @@ impl MessageContextExt for TemplateContext<'_> {
         register_user(
             &mut self,
             "moderator",
-            "moderator_id",
+            "moderatorId",
             moderator_id,
             known,
             Some(discord_http),
@@ -213,7 +213,7 @@ impl MessageContextExt for TemplateContext<'_> {
         register_user(
             &mut self,
             "member",
-            "member_id",
+            "memberId",
             member_id,
             known,
             Some(discord_http),
