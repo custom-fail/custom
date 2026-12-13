@@ -22,4 +22,6 @@ pub struct Moderation {
     pub logs_channel: Option<Id<ChannelMarker>>,
     pub dm_case: bool,
     pub context_menu: bool,
+    #[serde(default)]
+    pub require_reasons: bool,
 }
