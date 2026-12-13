@@ -69,9 +69,7 @@ pub async fn run(
     let case_type = command_to_action_type(interaction.command_text.as_str(), &config)
         .ok_or("Cannot find any action type matching command name")?;
 
-    if moderation_config.require_reasons
-        && reason.as_deref().is_none_or(|r| r.trim().is_empty())
-    {
+    if moderation_config.require_reasons && reason.as_deref().is_none_or(|r| r.trim().is_empty()) {
         return Err(Error::from("Reason is required"));
     }
 
