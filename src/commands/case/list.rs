@@ -126,7 +126,7 @@ pub async fn run(
 
     let template_context = context! {
         "cases": cases_data,
-        "cases_count": cases_count,
+        "casesCount": cases_count,
         "counts": counts_data,
         "page": page,
         "pages": pages,
