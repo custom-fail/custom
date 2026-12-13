@@ -29,7 +29,7 @@ tracing-opentelemetry = "0.34.0"
 opentelemetry = { version = "0.33.0", features = ["trace"] }
 opentelemetry-otlp = { version = "0.33.0", features = ["http-proto", "grpc-tonic"] }
 
-sqlx = { version = "0.8", features = ["runtime-tokio"] }
+sqlx = { version = "0.9", features = ["runtime-tokio"] }
 
 tokio-websockets = "0.13.3"
 
