@@ -69,7 +69,11 @@ pub async fn run(
     let case_type = command_to_action_type(interaction.command_text.as_str(), &config)
         .ok_or("Cannot find any action type matching command name")?;
 
-    let moderation_config = &config.moderation.ok_or("This module is disabled")?;
+    if moderation_config.require_reasons
+        && reason.as_deref().is_none_or(|r| r.trim().is_empty())
+    {
+        return Err(Error::from("Reason is required"));
+    }
 
     let mut target_member = get_target_member(&discord_http, guild_id, target_id)
         .await
