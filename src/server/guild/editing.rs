@@ -318,7 +318,7 @@ impl GuildsEditing {
             .unwrap_or_else(|| context.application_id);
 
         let commands = get_guild_commands_list(&config);
-        guild_discord_http
+        let response = guild_discord_http
             .interaction(application_id)
             .set_guild_commands(guild_id, &commands)
             .await
@@ -326,6 +326,17 @@ impl GuildsEditing {
                 error!(name: "error setting guild commands", ?error, %guild_id, %application_id)
             })
             .ok()?;
+
+        match response.models().await {
+            Ok(registered) => {
+                context
+                    .permissions
+                    .set_guild_commands(application_id, guild_id, registered);
+            }
+            Err(_) => {
+                context.permissions.invalidate(application_id, guild_id);
+            }
+        }
 
         Some(config)
     }

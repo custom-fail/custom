@@ -19,6 +19,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_http::error::ErrorType;
+use twilight_model::application::command::CommandType;
+use twilight_model::application::interaction::InteractionData;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
 use twilight_model::guild::{Member, PartialMember};
 use twilight_model::http::interaction::InteractionResponseType;
@@ -33,9 +35,67 @@ pub async fn run(
     config: GuildConfig,
 ) -> ResponseData {
     if let Some(target_user) = interaction.orginal.target_id() {
+        if !context
+            .permissions
+            .can_use_any(
+                &discord_http,
+                &interaction.orginal,
+                &[(CommandType::User, interaction.command_text.as_str())],
+            )
+            .await?
+        {
+            return Err(Error::from(
+                "Missing Permissions: You do not have permission to use this command",
+            ));
+        }
+
         let response =
             create_modal(interaction.command_text, target_user).to_interaction_response_data();
         return Ok((response, Some(InteractionResponseType::Modal)));
+    }
+
+    if let Some(InteractionData::ModalSubmit(modal_data)) = &interaction.orginal.data {
+        let is_dash = modal_data
+            .custom_id
+            .split(':')
+            .nth(1)
+            .is_some_and(|id| id.ends_with("-d"));
+
+        let allowed = if is_dash {
+            let command_name = match interaction.command_text.as_str() {
+                "mute" => match config.moderation.as_ref().map(|m| &m.mute_mode) {
+                    Some(MuteMode::Timeout) => "timeout",
+                    _ => "mute",
+                },
+                other => other,
+            };
+            context
+                .permissions
+                .can_use_any(
+                    &discord_http,
+                    &interaction.orginal,
+                    &[
+                        (CommandType::ChatInput, command_name),
+                        (CommandType::User, command_name),
+                    ],
+                )
+                .await?
+        } else {
+            context
+                .permissions
+                .can_use_any(
+                    &discord_http,
+                    &interaction.orginal,
+                    &[(CommandType::User, interaction.command_text.as_str())],
+                )
+                .await?
+        };
+
+        if !allowed {
+            return Err(Error::from(
+                "Missing Permissions: You do not have permission to use this command",
+            ));
+        }
     }
 
     let target_id =
