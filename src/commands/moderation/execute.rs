@@ -212,9 +212,9 @@ pub async fn run(
         .err();
 
     let has_error = result_action.is_some() || result_case.is_some();
-    template_context.insert("has_error", has_error);
-    template_context.insert("action_status", format!("{result_action:?}"));
-    template_context.insert("case_status", format!("{result_case:?}"));
+    template_context.insert("hasError", has_error);
+    template_context.insert("actionStatus", format!("{result_action:?}"));
+    template_context.insert("caseStatus", format!("{result_case:?}"));
 
     let response = config
         .message_packs
