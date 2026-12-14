@@ -93,6 +93,7 @@ pub fn create_debug_config() -> GuildConfig {
             logs_channel: Some(Id::new(981950096801406979)),
             dm_case: true,
             context_menu: true,
+            require_reasons: false,
         }),
         premium: true,
         top: Some(Top {

@@ -9,69 +9,76 @@ use twilight_model::application::command::{
 };
 use twilight_model::guild::Permissions;
 
-fn moderation_action() -> Vec<CommandOption> {
+fn moderation_action(reason_required: bool) -> Vec<CommandOption> {
     vec![
         options!("member", "Punished user", CommandOptionType::User, true),
         options!(
             "reason",
             "Reason for punishment",
             CommandOptionType::String,
-            false
+            reason_required
         ),
     ]
 }
 
-fn moderation_action_with_duration(required: bool) -> Vec<CommandOption> {
-    vec![
-        options!("member", "Punished user", CommandOptionType::User, true),
-        options!(
-            "duration",
-            "Duration of punishment (eg. 1 minute, 1 week, 10m, 30s)",
-            CommandOptionType::String,
-            required
-        ),
-        options!(
-            "reason",
-            "Reason for punishment",
-            CommandOptionType::String,
-            false
-        ),
-    ]
+fn moderation_action_with_duration(
+    duration_required: bool,
+    reason_required: bool,
+) -> Vec<CommandOption> {
+    let member = options!("member", "Punished user", CommandOptionType::User, true);
+    let duration = options!(
+        "duration",
+        "Duration of punishment (eg. 1 minute, 1 week, 10m, 30s)",
+        CommandOptionType::String,
+        duration_required
+    );
+    let reason = options!(
+        "reason",
+        "Reason for punishment",
+        CommandOptionType::String,
+        reason_required
+    );
+
+    if reason_required && !duration_required {
+        vec![member, reason, duration]
+    } else {
+        vec![member, duration, reason]
+    }
 }
 
 define_command!(
-    timeout_command,
+    timeout_command(require_reasons: bool),
     "timeout",
     "Timeouts users",
-    moderation_action_with_duration(true),
+    moderation_action_with_duration(true, require_reasons),
     Permissions::MODERATE_MEMBERS
 );
 define_command!(
-    mute_command,
+    mute_command(require_reasons: bool),
     "mute",
     "Mutes users",
-    moderation_action_with_duration(false),
+    moderation_action_with_duration(false, require_reasons),
     Permissions::MODERATE_MEMBERS
 );
 define_command!(
-    kick_command,
+    kick_command(require_reasons: bool),
     "kick",
     "Kicks users",
-    moderation_action(),
+    moderation_action(require_reasons),
     Permissions::KICK_MEMBERS
 );
 define_command!(
-    warn_command,
+    warn_command(require_reasons: bool),
     "warn",
     "Warns users",
-    moderation_action(),
+    moderation_action(require_reasons),
     Permissions::MODERATE_MEMBERS
 );
 define_command!(
-    ban_command,
+    ban_command(require_reasons: bool),
     "ban",
     "Bans users",
-    moderation_action_with_duration(false),
+    moderation_action_with_duration(false, require_reasons),
     Permissions::BAN_MEMBERS
 );
 
@@ -123,10 +130,12 @@ define_command!(
 
 pub(super) fn add_moderation_commands(config: &GuildConfig, commands: &mut Vec<Command>) {
     if let Some(moderation) = &config.moderation {
+        let require_reasons = moderation.require_reasons;
+
         match moderation.mute_mode {
             MuteMode::DependOnCommand => {
-                if_enabled!(config, timeout, commands, timeout_command());
-                if_enabled!(config, mute, commands, mute_command());
+                if_enabled!(config, timeout, commands, timeout_command(require_reasons));
+                if_enabled!(config, mute, commands, mute_command(require_reasons));
 
                 if moderation.context_menu {
                     if_enabled!(config, timeout, commands, timeout_context_menu());
@@ -134,22 +143,22 @@ pub(super) fn add_moderation_commands(config: &GuildConfig, commands: &mut Vec<C
                 }
             }
             MuteMode::Timeout => {
-                if_enabled!(config, timeout, commands, timeout_command());
+                if_enabled!(config, timeout, commands, timeout_command(require_reasons));
                 if moderation.context_menu {
                     if_enabled!(config, timeout, commands, timeout_context_menu());
                 }
             }
             MuteMode::Role => {
-                if_enabled!(config, mute, commands, mute_command());
+                if_enabled!(config, mute, commands, mute_command(require_reasons));
                 if moderation.context_menu {
                     if_enabled!(config, mute, commands, mute_context_menu());
                 }
             }
         };
 
-        if_enabled!(config, warn, commands, warn_command());
-        if_enabled!(config, kick, commands, kick_command());
-        if_enabled!(config, ban, commands, ban_command());
+        if_enabled!(config, warn, commands, warn_command(require_reasons));
+        if_enabled!(config, kick, commands, kick_command(require_reasons));
+        if_enabled!(config, ban, commands, ban_command(require_reasons));
 
         if moderation.context_menu {
             if_enabled!(config, warn, commands, warn_context_menu());

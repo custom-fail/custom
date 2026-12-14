@@ -32,9 +32,18 @@ pub async fn run(
     discord_http: Arc<Client>,
     config: GuildConfig,
 ) -> ResponseData {
+    let moderation_config = config
+        .moderation
+        .as_ref()
+        .ok_or("This module is disabled")?;
+
     if let Some(target_user) = interaction.orginal.target_id() {
-        let response =
-            create_modal(interaction.command_text, target_user).to_interaction_response_data();
+        let response = create_modal(
+            interaction.command_text,
+            target_user,
+            moderation_config.require_reasons,
+        )
+        .to_interaction_response_data();
         return Ok((response, Some(InteractionResponseType::Modal)));
     }
 
@@ -60,7 +69,9 @@ pub async fn run(
     let case_type = command_to_action_type(interaction.command_text.as_str(), &config)
         .ok_or("Cannot find any action type matching command name")?;
 
-    let moderation_config = &config.moderation.ok_or("This module is disabled")?;
+    if moderation_config.require_reasons && reason.as_deref().is_none_or(|r| r.trim().is_empty()) {
+        return Err(Error::from("Reason is required"));
+    }
 
     let mut target_member = get_target_member(&discord_http, guild_id, target_id)
         .await
@@ -252,7 +263,11 @@ fn command_to_action_type(command_name: &str, config: &GuildConfig) -> Option<Ca
     Some(action_type)
 }
 
-fn create_modal(command_name: String, target_id: Id<GenericMarker>) -> ModalBuilder {
+fn create_modal(
+    command_name: String,
+    target_id: Id<GenericMarker>,
+    require_reasons: bool,
+) -> ModalBuilder {
     let modal = ModalBuilder::new(
         format!("a:{}:{target_id}", command_name),
         command_name.to_owned().first_to_uppercase(),
@@ -266,7 +281,7 @@ fn create_modal(command_name: String, target_id: Id<GenericMarker>) -> ModalBuil
         modal
     };
 
-    modal.add_repetitive_component(RepetitiveTextInput::Reason)
+    modal.add_repetitive_component(RepetitiveTextInput::Reason(require_reasons))
 }
 
 /// Fetch the guild member, but when the response status is 404 it return `Result::Ok(Option::None)`

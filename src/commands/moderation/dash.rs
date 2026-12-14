@@ -14,8 +14,14 @@ pub async fn run(
     interaction: InteractionContext,
     _: Arc<Context>,
     _: Arc<Client>,
-    _: GuildConfig,
+    config: GuildConfig,
 ) -> ResponseData {
+    let require_reasons = config
+        .moderation
+        .as_ref()
+        .ok_or("This module is disabled")?
+        .require_reasons;
+
     let action = get_required_option!(
         interaction.options.get("action"),
         CommandOptionValue::String
@@ -24,21 +30,21 @@ pub async fn run(
     let modal = if *action == "warn" {
         ModalBuilder::new("a:warn-d".to_string(), "Warn".to_string())
             .add_repetitive_component(RepetitiveTextInput::Member)
-            .add_repetitive_component(RepetitiveTextInput::Reason)
+            .add_repetitive_component(RepetitiveTextInput::Reason(require_reasons))
     } else if *action == "mute" {
         ModalBuilder::new("a:mute-d".to_string(), "Mute".to_string())
             .add_repetitive_component(RepetitiveTextInput::Member)
             .add_repetitive_component(RepetitiveTextInput::Duration(true))
-            .add_repetitive_component(RepetitiveTextInput::Reason)
+            .add_repetitive_component(RepetitiveTextInput::Reason(require_reasons))
     } else if *action == "kick" {
         ModalBuilder::new("a:kick-d".to_string(), "Kick".to_string())
             .add_repetitive_component(RepetitiveTextInput::Member)
-            .add_repetitive_component(RepetitiveTextInput::Reason)
+            .add_repetitive_component(RepetitiveTextInput::Reason(require_reasons))
     } else if *action == "ban" {
         ModalBuilder::new("a:ban-d".to_string(), "Ban".to_string())
             .add_repetitive_component(RepetitiveTextInput::Member)
             .add_repetitive_component(RepetitiveTextInput::Duration(false))
-            .add_repetitive_component(RepetitiveTextInput::Reason)
+            .add_repetitive_component(RepetitiveTextInput::Reason(require_reasons))
     } else {
         return Err(Error::from("Unknown action"));
     };
