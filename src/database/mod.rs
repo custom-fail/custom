@@ -125,13 +125,14 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             data TEXT NOT NULL
         )",
         "CREATE TABLE IF NOT EXISTS scoreboards (
-            path TEXT NOT NULL,
+            guild_id INTEGER NOT NULL,
+            period INTEGER NOT NULL,
             user_id INTEGER NOT NULL,
             score INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (path, user_id)
+            PRIMARY KEY (guild_id, period, user_id)
         )",
         "CREATE INDEX IF NOT EXISTS idx_scoreboards_rank
-            ON scoreboards (path, score DESC)",
+            ON scoreboards (guild_id, period, score DESC, user_id)",
         "CREATE TABLE IF NOT EXISTS command_sync (
             guild_id INTEGER PRIMARY KEY,
             bitfield TEXT NOT NULL
@@ -191,13 +192,14 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             data TEXT NOT NULL
         )",
         "CREATE TABLE IF NOT EXISTS scoreboards (
-            path TEXT NOT NULL,
+            guild_id BIGINT NOT NULL,
+            period SMALLINT NOT NULL,
             user_id BIGINT NOT NULL,
             score BIGINT NOT NULL DEFAULT 0,
-            PRIMARY KEY (path, user_id)
+            PRIMARY KEY (guild_id, period, user_id)
         )",
         "CREATE INDEX IF NOT EXISTS idx_scoreboards_rank
-            ON scoreboards (path, score DESC)",
+            ON scoreboards (guild_id, period, score DESC, user_id)",
         "CREATE TABLE IF NOT EXISTS command_sync (
             guild_id BIGINT PRIMARY KEY,
             bitfield TEXT NOT NULL
