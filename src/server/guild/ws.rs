@@ -129,8 +129,8 @@ pub async fn handle_connection(
         .await
     {
         let cached = match context.db.get_guild(guild.id).await {
-            Ok(cached) => cached,
-            Err(_) => {
+            Ok(Some(cached)) => cached,
+            Ok(None) | Err(_) => {
                 let guild_discord_http = saved_config
                     .application_id
                     .and_then(|id| discord_clients.get(&id).map(|c| c.value().clone()))
