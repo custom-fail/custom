@@ -57,15 +57,13 @@ pub type DbRow = sqlx::sqlite::SqliteRow;
 
 #[cfg(all(
     feature = "postgres",
-    not(feature = "sqlite"),
     any(feature = "gateway", feature = "custom-clients", feature = "api")
 ))]
 pub type Db = sqlx::Postgres;
-#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[cfg(feature = "postgres")]
 pub type DbPool = sqlx::PgPool;
 #[cfg(all(
     feature = "postgres",
-    not(feature = "sqlite"),
     any(
         feature = "gateway",
         feature = "custom-clients",
@@ -110,7 +108,7 @@ impl Database {
         })
     }
 
-    #[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+    #[cfg(feature = "postgres")]
     pub async fn connect(url: String) -> Result<Self, Error> {
         use sqlx::postgres::PgPoolOptions;
 
@@ -196,7 +194,7 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[cfg(feature = "postgres")]
 async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
     let statements = [
         "CREATE TABLE IF NOT EXISTS configs (
