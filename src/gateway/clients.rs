@@ -1,17 +1,18 @@
-#[cfg(feature = "custom-clients")]
-use crate::context::Context;
+use crate::all_macro;
 use crate::database::Database;
-#[cfg(feature = "custom-clients")]
-use crate::gateway::shard::connect_shards;
 use crate::utils::errors::Error;
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-#[cfg(feature = "custom-clients")]
-use tokio::task::JoinHandle;
 use twilight_http::Client;
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
+all_macro!(
+    cfg(feature = "custom-clients");
+    use crate::context::Context;
+    use crate::gateway::shard::connect_shards;
+    use tokio::task::JoinHandle;
+);
 
 pub type DiscordClients = Arc<DashMap<Id<ApplicationMarker>, Arc<Client>>>;
 

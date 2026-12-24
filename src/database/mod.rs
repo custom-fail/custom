@@ -1,13 +1,4 @@
-pub mod cases;
-#[cfg(any(feature = "tasks", feature = "custom-clients"))]
-pub mod clients;
-pub mod commands;
-pub mod configs;
-pub mod guilds;
-pub mod message_packs;
-pub mod scoreboards;
-pub mod tasks;
-
+use crate::all_macro;
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use dashmap::DashMap;
@@ -16,18 +7,72 @@ use tracing::info;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 
-#[cfg(feature = "sqlite")]
+all_macro!(
+    cfg(any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions"
+    ));
+    pub mod cases;
+    pub mod scoreboards;
+);
+#[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
+pub mod clients;
+#[cfg(feature = "api")]
+pub mod commands;
+pub mod configs;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions",
+    feature = "api"
+))]
+pub mod guilds;
+pub mod message_packs;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions",
+    feature = "tasks"
+))]
+pub mod tasks;
+
+#[cfg(all(
+    feature = "sqlite",
+    any(feature = "gateway", feature = "custom-clients", feature = "api")
+))]
 pub type Db = sqlx::Sqlite;
 #[cfg(feature = "sqlite")]
 pub type DbPool = sqlx::SqlitePool;
-#[cfg(feature = "sqlite")]
+#[cfg(all(
+    feature = "sqlite",
+    any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions",
+        feature = "tasks"
+    )
+))]
 pub type DbRow = sqlx::sqlite::SqliteRow;
 
-#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[cfg(all(
+    feature = "postgres",
+    not(feature = "sqlite"),
+    any(feature = "gateway", feature = "custom-clients", feature = "api")
+))]
 pub type Db = sqlx::Postgres;
 #[cfg(all(feature = "postgres", not(feature = "sqlite")))]
 pub type DbPool = sqlx::PgPool;
-#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[cfg(all(
+    feature = "postgres",
+    not(feature = "sqlite"),
+    any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions",
+        feature = "tasks"
+    )
+))]
 pub type DbRow = sqlx::postgres::PgRow;
 
 #[derive(Clone)]

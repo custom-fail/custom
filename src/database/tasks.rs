@@ -1,12 +1,23 @@
-use crate::database::{Database, DbRow};
+use crate::all_macro;
+use crate::database::Database;
 use crate::models::task::{Task, TaskAction};
 use crate::utils::errors::Error;
 #[cfg(feature = "tasks")]
 use chrono::Utc;
-use sqlx::Row;
-use twilight_model::id::Id;
+#[cfg(any(feature = "gateway", feature = "custom-clients"))]
 use twilight_model::id::marker::GuildMarker;
+all_macro!(
+    cfg(any(feature = "gateway", feature = "custom-clients", feature = "tasks"));
+    use crate::database::DbRow;
+    use sqlx::Row;
+    use twilight_model::id::Id;
+);
 
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
 fn task_action_parts(action: &TaskAction) -> (&'static str, i64) {
     match action {
         TaskAction::RemoveMuteRole(user_id) => ("RemoveMuteRole", user_id.get() as i64),
@@ -14,6 +25,7 @@ fn task_action_parts(action: &TaskAction) -> (&'static str, i64) {
     }
 }
 
+#[cfg(any(feature = "gateway", feature = "custom-clients", feature = "tasks"))]
 fn row_to_task(row: DbRow) -> Result<Task, sqlx::Error> {
     let execute_at: i64 = row.try_get("execute_at")?;
     let guild_id: i64 = row.try_get("guild_id")?;
@@ -39,6 +51,11 @@ fn row_to_task(row: DbRow) -> Result<Task, sqlx::Error> {
 }
 
 impl Database {
+    #[cfg(any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions"
+    ))]
     pub async fn create_task(&self, task: Task) -> Result<(), Error> {
         let (action_type, user_id) = task_action_parts(&task.action);
 
@@ -75,6 +92,7 @@ impl Database {
             .map_err(Error::from)
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub async fn find_task(
         &self,
         guild_id: Id<GuildMarker>,
@@ -97,6 +115,7 @@ impl Database {
         row.map(row_to_task).transpose().map_err(Error::from)
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub async fn delete_task(
         &self,
         guild_id: Id<GuildMarker>,

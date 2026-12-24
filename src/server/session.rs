@@ -57,9 +57,13 @@ impl Authenticator {
 
 #[derive(Clone)]
 pub struct AuthorizationInformation {
+    #[allow(dead_code)]
     pub access_token: Box<str>,
+    #[allow(dead_code)]
     pub refresh_token: Box<str>,
+    #[allow(dead_code)]
     pub expires: Timestamp,
+    #[allow(dead_code)]
     pub scopes: Vec<String>,
     pub user: CurrentUser,
     pub http: Arc<Client>,
