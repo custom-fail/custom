@@ -33,6 +33,7 @@ pub mod guild {
 #[cfg(any(feature = "api", feature = "http-interactions"))]
 mod http_server {
     use crate::context::Context;
+    #[cfg(feature = "api")]
     use crate::gateway::clients::DiscordClients;
     use std::env;
     use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -61,7 +62,7 @@ mod http_server {
         port: u16,
         context: Arc<Context>,
         discord_http: Arc<Client>,
-        discord_clients: DiscordClients,
+        #[cfg(feature = "api")] discord_clients: DiscordClients,
         #[cfg(feature = "http-interactions")] public_key: ed25519_dalek::VerifyingKey,
     ) {
         let cors_allow = if let Ok(origin) = env::var("ALLOWED_ORIGIN") {
@@ -84,6 +85,7 @@ mod http_server {
         let routes = crate::server::routes::get_all_routes(
             context,
             discord_http,
+            #[cfg(feature = "api")]
             discord_clients,
             #[cfg(feature = "http-interactions")]
             public_key,

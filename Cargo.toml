@@ -7,7 +7,7 @@ edition = "2024"
 twilight-gateway = { version = "0.18.0", optional = true }
 twilight-model = "0.18.0"
 twilight-http = "0.18.0"
-twilight-util = { version = "0.18.0", features = ["full"] }
+twilight-util = { version = "0.18.0", features = ["full"], optional = true }
 twilight-validate = "0.18.0"
 
 serde_urlencoded = { version = "0.7.1", optional = true }
@@ -31,10 +31,10 @@ opentelemetry-otlp = { version = "0.33.0", features = ["http-proto", "grpc-tonic
 
 sqlx = { version = "0.9.1", features = ["runtime-tokio"] }
 
-tokio-websockets = "0.13.3"
+tokio-websockets = { version = "0.13.3", optional = true }
 
 humantime = "2.4"
-chrono = "0.4"
+chrono = { version = "0.4", optional = true }
 
 ed25519-dalek = { version = "3.0", optional = true }
 dotenv = "0.15.0"
@@ -54,8 +54,8 @@ default = ["sqlite"]
 sqlite = ["sqlx/sqlite"]
 postgres = ["sqlx/postgres"]
 all = ["custom-clients", "tasks", "http-interactions", "api", "gateway"]
-custom-clients = []
-tasks = []
-http-interactions = ["dep:warp", "dep:hex", "dep:anyhow", "dep:ed25519-dalek"]
-gateway = ["dep:regex", "dep:twilight-gateway"]
-api = ["dep:warp", "dep:rusty_paseto", "dep:serde_urlencoded", "dep:anyhow", "dep:json-patch", "reqwest/json"]
+custom-clients = ["dep:chrono", "dep:regex", "dep:tokio-websockets", "dep:twilight-gateway", "dep:twilight-util"]
+tasks = ["dep:chrono"]
+http-interactions = ["dep:chrono", "dep:warp", "dep:hex", "dep:anyhow", "dep:ed25519-dalek"]
+gateway = ["dep:chrono", "dep:regex", "dep:tokio-websockets", "dep:twilight-gateway", "dep:twilight-util"]
+api = ["dep:warp", "dep:rusty_paseto", "dep:serde_urlencoded", "dep:anyhow", "dep:json-patch", "dep:twilight-util", "reqwest/json"]

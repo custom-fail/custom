@@ -5,10 +5,20 @@ use tracing::{error, info, warn};
 
 use crate::database::Database;
 
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
 pub use self::context::MessageContextExt;
 pub use self::keys::MessageKey;
 use self::message::Message;
 
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
 pub mod context;
 pub mod keys;
 pub mod message;

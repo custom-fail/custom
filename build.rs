@@ -19,4 +19,12 @@ fn main() {
         );
         std::process::exit(1);
     }
+
+    #[cfg(all(feature = "sqlite", feature = "postgres"))]
+    {
+        eprintln!(
+            "Cannot enable both `sqlite` and `postgres` database features at the same time\n\tUse `--no-default-features --features postgres,...` to build with PostgreSQL"
+        );
+        std::process::exit(1);
+    }
 }

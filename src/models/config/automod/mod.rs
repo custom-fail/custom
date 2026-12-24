@@ -41,6 +41,7 @@ pub struct AutoModerationRule {
     pub name: String,
 }
 
+#[cfg(any(feature = "gateway", feature = "custom-clients"))]
 #[derive(PartialEq, Debug)]
 pub enum TriggerEvent {
     MessageCreate,

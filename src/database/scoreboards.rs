@@ -1,6 +1,11 @@
-use crate::database::{Database, Db};
+use crate::all_macro;
+use crate::database::Database;
 use crate::utils::errors::Error;
-use sqlx::QueryBuilder;
+all_macro!(
+    cfg(any(feature = "gateway", feature = "custom-clients"));
+    use crate::database::Db;
+    use sqlx::QueryBuilder;
+);
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
@@ -104,6 +109,7 @@ impl Database {
         })
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub async fn increase_scores(
         &self,
         guild_id: Id<GuildMarker>,
