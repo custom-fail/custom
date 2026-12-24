@@ -3,6 +3,24 @@ use crate::utils::errors::Error;
 use twilight_model::id::Id;
 use twilight_model::id::marker::UserMarker;
 
+// Stored as an integer (`0` = day, `1` = week) in SQL since SQLite does not support native enums.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i16)]
+pub enum ScoreboardPeriod {
+    Day = 0,
+    Week = 1,
+}
+
+impl ScoreboardPeriod {
+    pub fn from_str(value: &str) -> Option<Self> {
+        match value {
+            "day" => Some(Self::Day),
+            "week" => Some(Self::Week),
+            _ => None,
+        }
+    }
+}
+
 impl Database {
     pub async fn get_by_position(
         &self,
