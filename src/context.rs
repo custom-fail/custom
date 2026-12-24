@@ -4,11 +4,7 @@
     feature = "http-interactions"
 ))]
 use crate::application::Application;
-use crate::{
-    all_macro,
-    database::{mongodb::MongoDBConnection, redis::RedisConnection},
-    env_unwrap,
-};
+use crate::{all_macro, database::Database, env_unwrap};
 all_macro!(
     cfg(feature = "api");
     use twilight_model::id::Id;
@@ -28,8 +24,7 @@ pub struct Context {
         feature = "http-interactions"
     ))]
     pub application: Application,
-    pub mongodb: MongoDBConnection,
-    pub redis: RedisConnection,
+    pub db: Database,
     #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub scam_domains: ScamLinks,
     #[cfg(any(feature = "gateway", feature = "custom-clients"))]
@@ -40,11 +35,9 @@ pub struct Context {
 
 impl Context {
     pub async fn new(#[cfg(feature = "api")] application_id: Id<ApplicationMarker>) -> Self {
-        let mongodb_uri = env_unwrap!("MONGODB_URI");
-        let redis_url = env_unwrap!("REDIS_URL");
-
-        let mongodb = MongoDBConnection::connect(mongodb_uri).await.unwrap();
-        let redis = RedisConnection::connect(redis_url).unwrap();
+        let database_url = env_unwrap!("DATABASE_URL");
+        let db = Database::connect(database_url).await.unwrap();
+        crate::message_packs::init(&db).await;
 
         #[cfg(any(feature = "gateway", feature = "custom-clients"))]
         let scam_domains = ScamLinks::new()
@@ -64,8 +57,7 @@ impl Context {
         let application = Application::new();
 
         Self {
-            mongodb,
-            redis,
+            db,
             #[cfg(any(feature = "gateway", feature = "custom-clients"))]
             scam_domains,
             #[cfg(any(feature = "gateway", feature = "custom-clients"))]

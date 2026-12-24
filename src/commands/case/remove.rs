@@ -1,15 +1,13 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
-use crate::utils::errors::Error;
 use crate::{get_option, get_required_option};
-use mongodb::bson::doc;
+use message_template::Context as TemplateContext;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
-use twilight_model::channel::message::MessageFlags;
-use twilight_model::http::interaction::InteractionResponseData;
 
 pub async fn run(
     interaction: InteractionContext,
@@ -23,34 +21,22 @@ pub async fn run(
     );
 
     let removed_case = context
-        .mongodb
-        .cases
-        .find_one_and_update(
-            doc! {
-                "guild_id": config.guild_id.to_string(),
-                "index": case_index,
-                "removed": false
-            },
-            doc! { "$set": {"removed": true } },
-        )
-        .await
-        .map_err(Error::from)?
+        .db
+        .remove_case(config.guild_id, case_index)
+        .await?
         .ok_or("Cannot find case with selected id")?;
 
-    Ok((
-        InteractionResponseData {
-            allowed_mentions: None,
-            attachments: None,
-            choices: None,
-            components: None,
-            content: Some("**Removed case**".to_string()),
-            custom_id: None,
-            embeds: Some(vec![removed_case.to_embed(discord_http).await?]),
-            flags: Some(MessageFlags::EPHEMERAL),
-            title: None,
-            tts: None,
-            poll: None,
-        },
-        None,
-    ))
+    let template_context = TemplateContext::new().with_interaction_case(
+        &interaction.orginal,
+        &removed_case,
+        &context.db,
+        &discord_http,
+    );
+
+    let response = config
+        .message_packs
+        .render_message(MessageKey::CommandsCaseRemove, &template_context)
+        .await?;
+
+    Ok((response, None))
 }

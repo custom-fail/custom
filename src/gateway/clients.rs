@@ -1,12 +1,10 @@
 #[cfg(feature = "custom-clients")]
 use crate::context::Context;
-use crate::database::mongodb::MongoDBConnection;
+use crate::database::Database;
 #[cfg(feature = "custom-clients")]
 use crate::gateway::shard::connect_shards;
 use crate::utils::errors::Error;
 use dashmap::DashMap;
-use futures_util::TryStreamExt;
-use mongodb::bson::doc;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 #[cfg(feature = "custom-clients")]
@@ -18,7 +16,7 @@ use twilight_model::id::marker::ApplicationMarker;
 pub type DiscordClients = Arc<DashMap<Id<ApplicationMarker>, Arc<Client>>>;
 
 pub trait LoadDiscordClients {
-    async fn load(mongodb: &MongoDBConnection) -> Result<DiscordClients, Error>;
+    async fn load(db: &Database) -> Result<DiscordClients, Error>;
 
     #[cfg(feature = "custom-clients")]
     fn start(&self, context: Arc<Context>) -> Vec<JoinHandle<()>>;
@@ -31,10 +29,8 @@ pub struct ClientData {
 }
 
 impl LoadDiscordClients for DiscordClients {
-    async fn load(mongodb: &MongoDBConnection) -> Result<Self, Error> {
-        let clients_data = mongodb.clients.find(doc! {}).await.map_err(Error::from)?;
-        let clients_data: Vec<ClientData> =
-            clients_data.try_collect().await.map_err(Error::from)?;
+    async fn load(db: &Database) -> Result<Self, Error> {
+        let clients_data = db.get_clients().await?;
 
         let clients = clients_data
             .iter()

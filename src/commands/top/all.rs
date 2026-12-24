@@ -1,20 +1,20 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
+use crate::database::scoreboards::ScoreboardPeriod;
 use crate::extract;
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
-use crate::utils::embeds::EmbedBuilder;
-use crate::utils::errors::Error;
+use message_template::context;
+use serde_json::{Value as JsonValue, json};
 use std::sync::Arc;
 use twilight_http::Client;
-
-const PLACES_EMOTES: [&str; 3] = [":first_place:", ":second_place:", ":third_place:"];
 
 pub async fn run(
     interaction: InteractionContext,
     context: Arc<Context>,
     _: Arc<Client>,
-    _: GuildConfig,
+    config: GuildConfig,
 ) -> ResponseData {
     extract!(interaction.orginal, guild_id);
 
@@ -23,30 +23,34 @@ pub async fn run(
         .get(1)
         .cloned()
         .ok_or("Invalid command")?;
-    if !["week", "day"].contains(&week_or_day.as_str()) {
-        return Err(Error::from("Invalid command"));
-    }
+    let period = ScoreboardPeriod::from_str(&week_or_day).ok_or("Invalid command")?;
 
-    let leaderboard = context
-        .redis
-        .get_all(format!("top_{week_or_day}.{guild_id}"), 3)
-        .await
-        .map_err(Error::from)?;
-
-    let leaderboard_string = leaderboard
-        .iter()
+    let leaderboard: Vec<JsonValue> = context
+        .db
+        .get_scoreboard_top(guild_id, period, 3)
+        .await?
+        .into_iter()
         .enumerate()
-        .map(|(index, (user_id, messages))| -> String {
-            format!("{} > <@{user_id}> ({messages})", PLACES_EMOTES[index])
+        .map(|(index, entry)| {
+            json!({
+                "place": index + 1,
+                "userId": entry.user_id,
+                "score": entry.score,
+            })
         })
-        .collect::<Vec<String>>()
-        .join("\n");
+        .collect();
+
+    let template_context = context! {
+        "leaderboard": leaderboard,
+        "weekOrDay": week_or_day,
+    }
+    .with_interaction(&interaction.orginal, &context.db, guild_id);
 
     Ok((
-        EmbedBuilder::new()
-            .title(format!("Top {week_or_day} users"))
-            .description(leaderboard_string)
-            .to_interaction_response_data(false),
+        config
+            .message_packs
+            .render_message(MessageKey::CommandsTopAll, &template_context)
+            .await?,
         None,
     ))
 }

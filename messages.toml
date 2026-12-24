@@ -1,0 +1,132 @@
+["commands.setup"]
+ephemeral = true
+
+[["commands.setup".components]]
+type = "container"
+
+[["commands.setup".components.components]]
+type = "text-display"
+content = """
+### Server setup incomplete
+The server setup is not completed yet or commands are not synced.
+"""
+
+[["commands.setup".components.components]]
+type = "separator"
+
+[["commands.setup".components.components]]
+type = "action-row"
+components = [
+  { type = "button", style = "link", label = "Complete Setup", url = "https://custom.fail/setup?guild={{ guildId }}" },
+  { type = "button", style = "link", label = "Sync Commands", url = "https://custom.fail/servers/{{ guildId }}" },
+]
+
+["commands.clear"]
+ephemeral = true
+
+[["commands.clear".components]]
+type = "container"
+
+[["commands.clear".components.components]]
+type = "text-display"
+content = "Successfully cleared **{{ cleared }}** from **{{ amount }}** messages"
+
+[["commands.top.all".components]]
+type = "container"
+
+[["commands.top.all".components.components]]
+type = "text-display"
+content = "### Top {{ weekOrDay }} users"
+
+[["commands.top.all".components.components]]
+type = "separator"
+
+[["commands.top.all".components.components]]
+type = "text-display"
+content = """
+{{ for rank in leaderboard }}{{ if rank.place == 1 }}:first_place:{{ else if rank.place == 2 }}:second_place:{{ else if rank.place == 3 }}:third_place:{{ end }} > <@{{ rank.userId }}> ({{ rank.score }})
+{{ end }}"""
+
+[["commands.top.me".components]]
+type = "container"
+
+[["commands.top.me".components.components]]
+type = "text-display"
+content = "### Top of the {{ weekOrDay }} for {{ user().username }}"
+
+[["commands.top.me".components.components]]
+type = "separator"
+
+[["commands.top.me".components.components]]
+type = "text-display"
+content = """
+You are **{{ userPosition }}** with **{{ userScore }}** messages
+
+{{ for rank in leaderboard }}{{ if userPosition <= rank.place }}You are **{{ userScore - rank.score }}** messages behind **{{ rank.place }}** place{{ else }}You need **{{ rank.score - userScore }}** messages to be **{{ rank.place }}**{{ end }}
+{{ end }}"""
+
+[["commands.top.me".components.components]]
+type = "text-display"
+content = "{{ if !userAfterScore }}{{ return }}{{ end }}**{{ userAfterScore }}** messages to beat next user"
+
+[["commands.top.me".components.components]]
+type = "text-display"
+content = "{{ if !userBeforeScore }}{{ return }}{{ end }}**{{ userBeforeScore }}** messages for user before (to you)"
+
+["commands.case.details"]
+include = "case.moderation-log"
+
+["commands.case.last"]
+include = "case.moderation-log"
+
+["commands.case.edit"]
+include = "case.moderation-log"
+content = "**Case updated**"
+ephemeral = true
+
+["commands.case.remove"]
+include = "case.moderation-log"
+content = "**Removed case**"
+ephemeral = true
+
+["commands.case.list"]
+components = [
+  { type = "slot", name = "pagination" },
+]
+
+[["commands.case.list".embeds]]
+author = { text = "{{ member().username }} {{ memberId }}", icon_url = "{{ member().avatar }}" }
+footer = { text = '{{ let first = true }}{{ for item in counts }}{{ if !first }} | {{ end }}{{ first = false }}{{ if item.action == "Timeout" }}Mutes{{ else if item.action == "Warn" }}Warns{{ else if item.action == "Ban" }}Bans{{ else if item.action == "Kick" }}Kicks{{ else }}???{{ end }}: {{ item.count }}{{ end }}' }
+fields = [
+  { name = "{{ if casesCount <= 0 }}{{ return }}{{ end }}**Case #{{ cases[0].index }} - {{ cases[0].action }}**", value = "{{ if cases[0].reason }}{{ cases[0].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if casesCount <= 1 }}{{ return }}{{ end }}**Case #{{ cases[1].index }} - {{ cases[1].action }}**", value = "{{ if cases[1].reason }}{{ cases[1].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if casesCount <= 2 }}{{ return }}{{ end }}**Case #{{ cases[2].index }} - {{ cases[2].action }}**", value = "{{ if cases[2].reason }}{{ cases[2].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if casesCount <= 3 }}{{ return }}{{ end }}**Case #{{ cases[3].index }} - {{ cases[3].action }}**", value = "{{ if cases[3].reason }}{{ cases[3].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if casesCount <= 4 }}{{ return }}{{ end }}**Case #{{ cases[4].index }} - {{ cases[4].action }}**", value = "{{ if cases[4].reason }}{{ cases[4].reason }}{{ else }}None{{ end }}" },
+  { name = "{{ if casesCount <= 5 }}{{ return }}{{ end }}**Case #{{ cases[5].index }} - {{ cases[5].action }}**", value = "{{ if cases[5].reason }}{{ cases[5].reason }}{{ else }}None{{ end }}" },
+]
+
+["commands.moderation.execute"]
+include = "case.moderation-log"
+content = "{{ if !hasError }}{{ return }}{{ end }}Action status: {{ actionStatus }}\nCase status: {{ caseStatus }}"
+ephemeral = true
+
+[["case.non-server".embeds]]
+description = """
+**Moderator:** <@{{ moderatorId }}>
+**Action:** {{ case.action }}{{ if case.duration }}
+**Duration:** {{ case.duration }}{{ end }}
+**Reason:** {{ if case.reason }}{{ case.reason }}{{ else }}None{{ end }}"""
+author = { text = "{{ if guild().name }}{{ guild().name }}{{ else }}{{ guildId }}{{ end }}", icon_url = "{{ return guild().icon }}" }
+footer = { text = "Case #{{ case.index }}" }
+timestamp = "{{ case.createdAtSecs }}"
+
+[["case.moderation-log".embeds]]
+description = """
+**Member:** <@{{ memberId }}>
+**Action:** {{ case.action }}{{ if case.duration }}
+**Duration:** {{ case.duration }}{{ end }}
+**Reason:** {{ if case.reason }}{{ case.reason }}{{ else }}None{{ end }}"""
+author = { text = "{{ moderator().username }} {{ moderatorId }}", icon_url = "{{ moderator().avatar }}" }
+footer = { text = "Case #{{ case.index }}" }
+timestamp = "{{ case.createdAtSecs }}"

@@ -1,9 +1,9 @@
-use crate::database::mongodb::MongoDBConnection;
+use crate::database::Database;
 use crate::gateway::clients::DiscordClients;
 use crate::models::config::GuildConfig;
 use crate::models::task::{Task, TaskAction};
 use crate::ok_or_skip;
-use mongodb::bson::DateTime;
+use chrono::Utc;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::task::JoinHandle;
@@ -14,20 +14,16 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::RoleMarker;
 
 pub fn run(
-    mongodb: MongoDBConnection,
+    db: Database,
     discord_clients: DiscordClients,
     discord_http: Arc<Client>,
 ) -> JoinHandle<()> {
-    tokio::spawn(interval(mongodb, discord_clients, discord_http))
+    tokio::spawn(interval(db, discord_clients, discord_http))
 }
 
-pub async fn interval(
-    mongodb: MongoDBConnection,
-    discord_clients: DiscordClients,
-    discord_http: Arc<Client>,
-) {
+pub async fn interval(db: Database, discord_clients: DiscordClients, discord_http: Arc<Client>) {
     loop {
-        let tasks = mongodb.get_and_delete_future_tasks(60 * 1000).await;
+        let tasks = db.get_and_delete_future_tasks(60 * 1000).await;
 
         if let Ok(tasks) = tasks {
             if !tasks.is_empty() {
@@ -35,7 +31,7 @@ pub async fn interval(
             };
 
             for task in tasks {
-                let guild_config = ok_or_skip!(mongodb.get_config(task.guild_id).await, Ok);
+                let guild_config = ok_or_skip!(db.get_config(task.guild_id).await, Ok);
                 let guild_discord_http = guild_config
                     .application_id
                     .and_then(|id| discord_clients.get(&id).map(|http| http.to_owned()))
@@ -50,9 +46,7 @@ pub async fn interval(
 }
 
 pub async fn execute_task(task: Task, config: GuildConfig, discord_http: Arc<Client>) {
-    let execute_in =
-        u64::try_from(task.execute_at.timestamp_millis() - DateTime::now().timestamp_millis())
-            .unwrap_or(0); // If number is negative set it to 0 (execute it now)
+    let execute_in = u64::try_from(task.execute_at - Utc::now().timestamp_millis()).unwrap_or(0); // If number is negative set it to 0 (execute it now)
     tokio::time::sleep_until(Instant::now() + Duration::from_millis(execute_in)).await;
 
     run_action(task, config, discord_http).await.ok();

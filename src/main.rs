@@ -37,6 +37,7 @@ mod application;
 ))]
 mod commands;
 mod database;
+mod message_packs;
 mod models;
 mod server;
 #[cfg(feature = "tasks")]
@@ -78,24 +79,15 @@ async fn main() {
         )
         .await,
     );
-    let cloned_context = context.clone();
-    tokio::spawn(async move {
-        let context = cloned_context;
-        context
-            .redis
-            .watch_config_updates(&context.mongodb)
-            .await
-            .unwrap();
-    });
 
     let mut threads: Vec<JoinHandle<()>> = vec![];
 
     #[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
-    let discord_clients = DiscordClients::load(&context.mongodb).await.unwrap();
+    let discord_clients = DiscordClients::load(&context.db).await.unwrap();
 
     #[cfg(feature = "tasks")]
     threads.push(tasks::run(
-        context.mongodb.to_owned(),
+        context.db.to_owned(),
         discord_clients.to_owned(),
         main_http.to_owned(),
     ));

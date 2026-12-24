@@ -1,4 +1,5 @@
-use crate::models::config::activity::{Levels, Top};
+use crate::message_packs::GuildMessagePacks;
+use crate::models::config::activity::Top;
 use crate::models::config::commands::Commands;
 use crate::models::config::moderation::Moderation;
 use serde::{Deserialize, Serialize};
@@ -16,10 +17,11 @@ pub mod moderation;
 pub struct GuildConfig {
     pub guild_id: Id<GuildMarker>,
     pub application_id: Option<Id<ApplicationMarker>>,
+    #[serde(default)]
+    pub message_packs: GuildMessagePacks,
     pub enabled_commands: Commands,
     pub moderation: Option<Moderation>,
     pub premium: bool,
-    pub levels: Option<Levels>,
     pub top: Option<Top>,
 }
 
@@ -28,10 +30,10 @@ impl GuildConfig {
         Self {
             guild_id,
             application_id: None,
+            message_packs: GuildMessagePacks::default(),
             enabled_commands: Default::default(),
             moderation: None,
             premium: false,
-            levels: None,
             top: None,
         }
     }

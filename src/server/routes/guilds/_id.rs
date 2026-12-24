@@ -79,7 +79,7 @@ async fn check_guild(
             guild.id == guild_id && (guild.owner || guild.permissions.intersects(MINIMAL_REQUIRED_PERMISSIONS))
         }).ok_or(Rejection::NotMutualGuild)?;
 
-    let is_mutual = context.redis.guild_exists(guild_id).await.map_rejection()?;
+    let is_mutual = context.db.guild_exists(guild_id).await.map_rejection()?;
     if !is_mutual { return err!(Rejection::NotMutualGuild) }
 
     Ok((info, guild))

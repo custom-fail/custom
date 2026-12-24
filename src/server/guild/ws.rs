@@ -1,16 +1,17 @@
 use crate::context::Context;
-use crate::database::redis::PartialGuild;
+use crate::database::guilds::PartialGuild;
 use crate::gateway::clients::DiscordClients;
 use crate::models::config::GuildConfig;
 use crate::ok_or_return;
-use crate::server::guild::editing::{Change, GuildsEditing};
+use crate::server::guild::editing::{Change, GuildsEditing, PartialUser};
 use crate::server::session::AuthorizationInformation;
 use futures_util::{SinkExt, StreamExt};
 use json_patch::Patch;
-use mongodb::bson::oid::ObjectId;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 use tracing::{error, info};
@@ -61,9 +62,11 @@ impl CloseReason {
     }
 }
 
+static NEXT_SESSION_ID: AtomicU64 = AtomicU64::new(1);
+
 pub struct Connection {
     pub user_id: Id<UserMarker>,
-    pub session_id: ObjectId,
+    pub session_id: u64,
     pub tx: UnboundedSender<OutboundAction>,
 }
 
@@ -82,7 +85,7 @@ pub async fn handle_connection(
 
     let mut rx = UnboundedReceiverStream::new(rx);
 
-    let session_id = ObjectId::new();
+    let session_id = NEXT_SESSION_ID.fetch_add(1, Ordering::Relaxed);
     let guild_id = guild.id;
 
     let guilds_editing_clone = guilds_editing.clone();
@@ -107,11 +110,10 @@ pub async fn handle_connection(
         let _ = ws_tx.close().await;
     });
 
-    guilds_editing.broadcast_users(guild_id).await;
-
     guilds_editing
         .add_connection(
             guild_id,
+            PartialUser::from(&info.user),
             Connection {
                 user_id: info.user.id,
                 session_id,
@@ -120,16 +122,36 @@ pub async fn handle_connection(
         )
         .await;
 
-    if let Some((saved_config, changes, users)) = guilds_editing
+    guilds_editing.broadcast_users(guild_id).await;
+
+    if let Some((saved_config, changes, users, users_data)) = guilds_editing
         .get_initialization_data(&context, guild_id)
         .await
     {
+        let cached = match context.db.get_guild(guild.id).await {
+            Ok(Some(cached)) => cached,
+            Ok(None) | Err(_) => {
+                let guild_discord_http = saved_config
+                    .application_id
+                    .and_then(|id| discord_clients.get(&id).map(|c| c.value().clone()))
+                    .unwrap_or_else(|| discord_http.clone());
+                ok_or_return!(
+                    context
+                        .db
+                        .fetch_and_set_guild(&guild_discord_http, guild.id)
+                        .await,
+                    Ok
+                )
+            }
+        };
+
         let _ = tx.send(OutboundAction::Message(OutboundMessage::Initialization {
-            cached: ok_or_return!(context.redis.get_guild(guild.id).await, Ok),
+            cached,
             oauth2: guild.to_owned(),
             saved_config,
             changes,
             users,
+            users_data,
             session_id,
         }));
     }
@@ -178,17 +200,21 @@ pub enum OutboundMessage {
     Initialization {
         oauth2: CurrentUserGuild,
         cached: PartialGuild,
-        session_id: ObjectId,
+        session_id: u64,
         saved_config: GuildConfig,
         changes: Vec<Change>,
         users: Vec<Id<UserMarker>>,
+        users_data: HashMap<Id<UserMarker>, PartialUser>,
     },
     OverwriteConfigurationData {
         saved_config: GuildConfig,
         changes: Vec<Change>,
         is_synced: bool,
     },
-    OverwriteUsers(Vec<Id<UserMarker>>),
+    OverwriteUsers {
+        users: Vec<Id<UserMarker>>,
+        users_data: HashMap<Id<UserMarker>, PartialUser>,
+    },
     OverwriteIsSynced(bool),
     PushChange(Change),
 }
@@ -236,10 +262,6 @@ async fn on_message(
             let _ = guilds_editing
                 .broadcast_config_overwrite(&context, guild.id, is_synced)
                 .await;
-            let _ = context.redis.announce_config_update(guild.id).await
-                .inspect_err(|error| {
-                    error!(name: "error sending guild_id to redis update announcer", ?error, %guild.id)
-                });
         }
         InboundMessage::SynchronizeCommands => {
             info!(
@@ -251,11 +273,11 @@ async fn on_message(
                 .register_commands(&context, &discord_http, &discord_clients, guild.id)
                 .await?;
             let _ = context
-                .redis
+                .db
                 .set_commands_as_synced(&config)
                 .await
                 .inspect_err(
-                    |err| error!(name: "redis error while updating commands bitfield", ?err),
+                    |err| error!(name: "database error while updating commands bitfield", ?err),
                 );
             let _ = tx.send(OutboundAction::Message(OutboundMessage::OverwriteIsSynced(
                 true,

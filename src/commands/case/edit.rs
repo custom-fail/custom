@@ -1,26 +1,25 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
-use mongodb::bson::doc;
+use message_template::Context as TemplateContext;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
-use twilight_model::channel::message::MessageFlags;
-use twilight_model::http::interaction::InteractionResponseData;
 
 pub async fn run(
     interaction: InteractionContext,
     context: Arc<Context>,
     discord_http: Arc<Client>,
-    _: GuildConfig,
+    config: GuildConfig,
 ) -> ResponseData {
-    extract!(interaction.orginal, member, guild_id);
-    extract!(member, user);
+    extract!(interaction.orginal, guild_id);
+    let user_id = interaction.orginal.author_id().ok_or("Missing `user`")?;
 
-    let case_index = get_required_option!(
+    let case_index = *get_required_option!(
         interaction.options.get("number"),
         CommandOptionValue::Integer
     );
@@ -36,43 +35,33 @@ pub async fn run(
     }
 
     let mut case = context
-        .mongodb
-        .cases
-        .find_one(doc! { "guild_id": guild_id.to_string(), "index": case_index, "removed": false })
-        .await
-        .map_err(Error::from)?
+        .db
+        .find_case(guild_id, case_index, false)
+        .await?
         .ok_or("There is no case with selected id")?;
 
-    if case.moderator_id != user.id {
+    if case.moderator_id != user_id {
         return Err(Error::from("You can't edit cases created by someone else"));
     }
 
     context
-        .mongodb
-        .cases
-        .update_one(
-            doc! { "guild_id": guild_id.to_string(), "index": case_index, "removed": false },
-            doc! { "$set": {"reason": reason.to_owned() } },
-        )
-        .await
-        .map_err(Error::from)?;
+        .db
+        .update_case_reason(guild_id, case_index, reason.to_owned())
+        .await?;
 
     case.reason = Some(reason);
 
-    Ok((
-        InteractionResponseData {
-            allowed_mentions: None,
-            attachments: None,
-            choices: None,
-            components: None,
-            content: Some("**Case updated**".to_string()),
-            custom_id: None,
-            embeds: Some(vec![case.to_embed(discord_http).await?]),
-            flags: Some(MessageFlags::EPHEMERAL),
-            title: None,
-            tts: None,
-            poll: None,
-        },
-        None,
-    ))
+    let template_context = TemplateContext::new().with_interaction_case(
+        &interaction.orginal,
+        &case,
+        &context.db,
+        &discord_http,
+    );
+
+    let response = config
+        .message_packs
+        .render_message(MessageKey::CommandsCaseEdit, &template_context)
+        .await?;
+
+    Ok((response, None))
 }

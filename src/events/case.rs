@@ -1,11 +1,12 @@
 use std::sync::Arc;
-use mongodb::bson::DateTime;
 use twilight_http::Client;
 use twilight_model::gateway::payload::incoming::GuildAuditLogEntryCreate;
 use twilight_model::guild::audit_log::{AuditLogChange, AuditLogEventType};
 use twilight_util::snowflake::Snowflake;
 use crate::context::Context;
+use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::case::{Case, CaseActionType};
+use message_template::Context as TemplateContext;
 
 pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>, context: Arc<Context>) -> Result<(), ()> {
     let action_type = match event.action_type {
@@ -19,7 +20,7 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
     let guild_id = event.guild_id.ok_or(())?;
     let target_id = event.target_id.ok_or(())?;
 
-    let guild_config = context.mongodb.get_config(guild_id).await.map_err(|_| ())?;
+    let guild_config = context.db.get_config(guild_id).await.map_err(|_| ())?;
     let moderation_config = guild_config.moderation.ok_or(())?;
 
     if !moderation_config.native_support {
@@ -43,11 +44,11 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
     let moderator = discord_http.user(moderator_id).await.map_err(|_| ())?.model().await.map_err(|_| ())?;
     if moderator.bot { return Ok(()) }
 
-    let count = context.mongodb.get_next_case_index(guild_id).await.map_err(|_| ())?;
+    let count = context.db.get_next_case_index(guild_id).await.map_err(|_| ())?;
 
     let case = Case {
         moderator_id,
-        created_at: DateTime::from_millis(created_at),
+        created_at,
         guild_id,
         member_id: target_id.cast(),
         action: action_type,
@@ -57,16 +58,38 @@ pub async fn run(event: Box<GuildAuditLogEntryCreate>, discord_http: Arc<Client>
         index: count as u16
     };
 
-    let embed = case.to_embed(discord_http.clone()).await.map_err(|_| ())?;
+    let template_context = TemplateContext::new()
+        .with_case(&case, &context.db, &discord_http)
+        .with_moderator(moderator.id, Some(&moderator), &discord_http);
 
-    context.mongodb.create_case(
-        discord_http.clone(),
-        &context.redis,
-        case,
-        embed,
-        if moderation_config.dm_case { Some(target_id.cast()) } else { None },
-        moderation_config.logs_channel
-    ).await.map_err(|_| ())?;
+    let log_case = match moderation_config.logs_channel {
+        Some(channel_id) => Some((
+            channel_id,
+            guild_config
+                .message_packs
+                .render_message(MessageKey::CaseModerationLog, &template_context)
+                .await
+                .map_err(|_| ())?,
+        )),
+        None => None,
+    };
+
+    let dm_case = if moderation_config.dm_case {
+        let dm_message = guild_config
+            .message_packs
+            .render_message(MessageKey::CaseNonServer, &template_context)
+            .await
+            .map_err(|_| ())?;
+        Some((target_id.cast(), dm_message))
+    } else {
+        None
+    };
+
+    context
+        .db
+        .create_case(discord_http.clone(), case, log_case, dm_case)
+        .await
+        .map_err(|_| ())?;
 
     Ok(())
 }

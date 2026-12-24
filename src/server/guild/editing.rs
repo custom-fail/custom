@@ -4,15 +4,36 @@ use crate::models::config::GuildConfig;
 use crate::server::guild::commands::get_guild_commands_list;
 use crate::server::guild::ws::{Connection, OutboundAction, OutboundMessage};
 use json_patch::Patch;
-use mongodb::bson::doc;
-use mongodb::bson::oid::ObjectId;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tokio::sync::{Mutex, RwLock};
 use tracing::{error, warn};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
+use twilight_model::user::CurrentUser;
+use twilight_model::util::ImageHash;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PartialUser {
+    pub id: Id<UserMarker>,
+    pub username: String,
+    pub global_name: Option<String>,
+    pub discriminator: u16,
+    pub avatar: Option<ImageHash>,
+}
+
+impl From<&CurrentUser> for PartialUser {
+    fn from(user: &CurrentUser) -> Self {
+        Self {
+            id: user.id,
+            username: user.name.clone(),
+            global_name: user.global_name.clone(),
+            discriminator: user.discriminator,
+            avatar: user.avatar,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Change {
@@ -20,17 +41,33 @@ pub struct Change {
     pub changes: Patch,
 }
 
+#[derive(Default)]
 struct GuildEditingState {
     pub connections: Vec<Arc<Connection>>,
     pub changes: Vec<Change>,
+    pub users_data: HashMap<Id<UserMarker>, PartialUser>,
 }
 
-impl Default for GuildEditingState {
-    fn default() -> Self {
-        Self {
-            connections: vec![],
-            changes: vec![],
+impl GuildEditingState {
+    fn unique_user_ids(&self) -> Vec<Id<UserMarker>> {
+        let mut seen = HashSet::new();
+        self.connections
+            .iter()
+            .map(|connection| connection.user_id)
+            .filter(|user_id| seen.insert(*user_id))
+            .collect()
+    }
+
+    fn prune_users_data(&mut self) {
+        let mut active_ids: HashSet<Id<UserMarker>> = self
+            .connections
+            .iter()
+            .map(|connection| connection.user_id)
+            .collect();
+        for change in &self.changes {
+            active_ids.insert(change.author_id);
         }
+        self.users_data.retain(|id, _| active_ids.contains(id));
     }
 }
 
@@ -38,7 +75,12 @@ impl Default for GuildEditingState {
 pub struct GuildsEditing(RwLock<HashMap<Id<GuildMarker>, Arc<Mutex<GuildEditingState>>>>);
 
 impl GuildsEditing {
-    pub async fn add_connection(&self, guild_id: Id<GuildMarker>, connection_data: Connection) {
+    pub async fn add_connection(
+        &self,
+        guild_id: Id<GuildMarker>,
+        user: PartialUser,
+        connection_data: Connection,
+    ) {
         let guild = match self.get_guild(guild_id).await {
             Some(guild) => guild,
             None => {
@@ -50,26 +92,21 @@ impl GuildsEditing {
             }
         };
 
-        guild
-            .lock()
-            .await
-            .connections
-            .push(Arc::new(connection_data));
+        let mut lock = guild.lock().await;
+        lock.users_data.insert(user.id, user);
+        lock.connections.push(Arc::new(connection_data));
     }
 
     pub async fn remove_connection(
         &self,
         guild_id: Id<GuildMarker>,
-        session_id: ObjectId,
+        session_id: u64,
     ) -> Option<()> {
         let guild = self.get_guild(guild_id).await?;
         let mut lock = guild.lock().await;
-        lock.connections = lock
-            .connections
-            .iter()
-            .filter(|connection| connection.session_id == session_id)
-            .cloned()
-            .collect();
+        lock.connections
+            .retain(|connection| connection.session_id != session_id);
+        lock.prune_users_data();
         Some(())
     }
 
@@ -94,18 +131,16 @@ impl GuildsEditing {
         let guild = self.get_guild(guild_id).await?;
         let guild_lock = guild.lock().await;
 
-        let users = guild_lock
-            .connections
-            .iter()
-            .map(|connection| connection.user_id)
-            .collect::<Vec<Id<UserMarker>>>();
+        let users = guild_lock.unique_user_ids();
+        let users_data = guild_lock.users_data.clone();
 
         for connection in &guild_lock.connections {
             let _ = connection
                 .tx
-                .send(OutboundAction::Message(OutboundMessage::OverwriteUsers(
-                    users.to_owned(),
-                )));
+                .send(OutboundAction::Message(OutboundMessage::OverwriteUsers {
+                    users: users.clone(),
+                    users_data: users_data.clone(),
+                }));
         }
 
         Some(())
@@ -138,23 +173,29 @@ impl GuildsEditing {
         &self,
         context: &Arc<Context>,
         guild_id: Id<GuildMarker>,
-    ) -> Option<(GuildConfig, Vec<Change>, Vec<Id<UserMarker>>)> {
+    ) -> Option<(
+        GuildConfig,
+        Vec<Change>,
+        Vec<Id<UserMarker>>,
+        HashMap<Id<UserMarker>, PartialUser>,
+    )> {
         let config = context
-            .mongodb
+            .db
             .get_config(guild_id)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
 
         let guild = self.get_guild(guild_id).await?;
         let guild_lock = guild.lock().await;
-        let users = guild_lock
-            .connections
-            .iter()
-            .map(|connection| connection.user_id)
-            .collect::<Vec<Id<UserMarker>>>();
+        let users = guild_lock.unique_user_ids();
 
-        Some((config.to_owned(), guild_lock.changes.to_owned(), users))
+        Some((
+            config.to_owned(),
+            guild_lock.changes.to_owned(),
+            users,
+            guild_lock.users_data.clone(),
+        ))
     }
 
     pub async fn broadcast_config_overwrite(
@@ -164,10 +205,10 @@ impl GuildsEditing {
         is_synced: bool,
     ) -> Option<()> {
         let config = context
-            .mongodb
+            .db
             .get_config(guild_id)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
 
         let guild = self.get_guild(guild_id).await?;
@@ -192,10 +233,10 @@ impl GuildsEditing {
         guild_id: Id<GuildMarker>,
     ) -> Option<bool> {
         let config = context
-            .mongodb
+            .db
             .get_config(guild_id)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
 
         let is_guild_premium = config.premium;
@@ -231,23 +272,21 @@ impl GuildsEditing {
         }
 
         let is_synced = context
-            .redis
+            .db
             .are_commands_synced(&new_config)
             .await
-            .inspect_err(|error| error!(name: "redis error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .unwrap_or_else(|_| true);
 
         context
-            .mongodb
-            .configs
-            .replace_one(doc! { "guild_id": guild_id.to_string() }, new_config)
-            .upsert(true)
+            .db
+            .save_config(guild_id, new_config)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
-        context.mongodb.configs_cache.remove(&guild_id);
 
         guild_lock.changes = vec![];
+        guild_lock.prune_users_data();
 
         Some(is_synced)
     }
@@ -260,10 +299,10 @@ impl GuildsEditing {
         guild_id: Id<GuildMarker>,
     ) -> Option<GuildConfig> {
         let config = context
-            .mongodb
+            .db
             .get_config(guild_id)
             .await
-            .inspect_err(|error| error!(name: "mongodb error", ?error))
+            .inspect_err(|error| error!(name: "database error", ?error))
             .ok()?;
 
         let guild_discord_http = config

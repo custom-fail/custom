@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use twilight_model::id::Id;
 
+use crate::message_packs::GuildMessagePacks;
 use crate::models::config::commands::Commands;
 use crate::models::config::{
     GuildConfig,
-    activity::{Levels, Top},
+    activity::Top,
     automod::{
         AutoModeration, AutoModerationRule,
         actions::{
@@ -23,6 +24,7 @@ pub fn create_debug_config() -> GuildConfig {
     GuildConfig {
         guild_id: Id::new(759848600833490945),
         application_id: None,
+        message_packs: GuildMessagePacks::default(),
         enabled_commands: Commands {
             case_details: true,
             case_edit: true,
@@ -91,13 +93,9 @@ pub fn create_debug_config() -> GuildConfig {
             logs_channel: Some(Id::new(981950096801406979)),
             dm_case: true,
             context_menu: true,
+            require_reasons: false,
         }),
         premium: true,
-        levels: Some(Levels {
-            xp_timeout: 30,
-            xp_min: 5,
-            xp_max: 5,
-        }),
         top: Some(Top {
             week: true,
             day: true,
