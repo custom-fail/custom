@@ -137,13 +137,15 @@ impl Database {
         Ok(())
     }
 
-    pub async fn get_guild(&self, id: Id<GuildMarker>) -> Result<PartialGuild, Error> {
-        let (data,): (String,) = sqlx::query_as("SELECT data FROM guilds WHERE guild_id = $1")
+    pub async fn get_guild(&self, id: Id<GuildMarker>) -> Result<Option<PartialGuild>, Error> {
+        let row: Option<(String,)> = sqlx::query_as("SELECT data FROM guilds WHERE guild_id = $1")
             .bind(id.get() as i64)
-            .fetch_one(&self.pool)
+            .fetch_optional(&self.pool)
             .await?;
 
-        serde_json::from_str(&data).map_err(Error::from)
+        row.map(|(data,)| serde_json::from_str(&data))
+            .transpose()
+            .map_err(Error::from)
     }
 
     pub async fn delete_guild(&self, id: Id<GuildMarker>) -> Result<(), Error> {

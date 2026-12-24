@@ -52,12 +52,12 @@ async fn fetch_user_value(discord_http: &Client, user_id: Id<UserMarker>) -> Jso
 
 async fn fetch_guild_value(db: &Database, id: Id<GuildMarker>) -> JsonValue {
     match db.get_guild(id).await {
-        Ok(guild) => json!({
+        Ok(Some(guild)) => json!({
             "id": id,
             "name": guild.name,
             "icon": guild.icon.map(|hash| get_guild_icon_url(Some(hash), id)),
         }),
-        Err(_) => json!({
+        Ok(None) | Err(_) => json!({
             "id": id,
             "name": JsonValue::Null,
             "icon": JsonValue::Null,

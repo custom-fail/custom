@@ -330,7 +330,10 @@ async fn check_position(
     target_member: &Member,
     member: &PartialMember,
 ) -> Result<bool, Error> {
-    let guild = db.get_guild(guild_id).await?;
+    let guild = db
+        .get_guild(guild_id)
+        .await?
+        .ok_or("Guild not found in cache")?;
 
     let target_role_index = get_highest_role_pos(&guild.roles, &target_member.roles);
 
