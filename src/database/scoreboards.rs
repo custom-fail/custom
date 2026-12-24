@@ -29,12 +29,14 @@ impl Database {
         path: String,
         user_id: Id<UserMarker>,
     ) -> Result<(u32, u32), Error> {
-        let (score,): (i64,) =
-            sqlx::query_as("SELECT score FROM scoreboards WHERE path = $1 AND user_id = $2")
-                .bind(&path)
-                .bind(user_id.get() as i64)
-                .fetch_one(&self.pool)
-                .await?;
+        let score = sqlx::query_as::<_, (i64,)>(
+            "SELECT score FROM scoreboards WHERE path = $1 AND user_id = $2",
+        )
+        .bind(&path)
+        .bind(user_id.get() as i64)
+        .fetch_optional(&self.pool)
+        .await?
+        .map_or(0, |(score,)| score);
 
         let (position,): (i64,) =
             sqlx::query_as("SELECT COUNT(*) FROM scoreboards WHERE path = $1 AND score > $2")

@@ -31,14 +31,12 @@ pub async fn run(
         return Err(Error::from("Invalid command"));
     }
 
-    let (user_score, user_position) = context
-        .db
-        .get_by_user(format!("top_{week_or_day}.{guild_id}"), user.id)
-        .await?;
+    let path = format!("top_{week_or_day}.{guild_id}");
+    let (user_score, user_position) = context.db.get_by_user(path.clone(), user.id).await?;
 
     let leaderboard: Vec<JsonValue> = context
         .db
-        .get_all(format!("top_{week_or_day}.{guild_id}"), 3)
+        .get_all(path.clone(), 3)
         .await?
         .into_iter()
         .enumerate()
@@ -54,10 +52,7 @@ pub async fn run(
     let user_after_score = if user_position > 0 {
         context
             .db
-            .get_by_position(
-                format!("top_{week_or_day}.{guild_id}"),
-                (user_position - 1) as usize,
-            )
+            .get_by_position(path.clone(), (user_position - 1) as usize)
             .await?
     } else {
         None
@@ -65,10 +60,7 @@ pub async fn run(
 
     let user_before_score = context
         .db
-        .get_by_position(
-            format!("top_{week_or_day}.{guild_id}"),
-            (user_position + 1) as usize,
-        )
+        .get_by_position(path, (user_position + 1) as usize)
         .await?;
 
     let user_position = user_position + 1;
