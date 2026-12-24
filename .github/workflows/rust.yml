@@ -26,13 +26,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        features: [all, gateway, custom-clients, tasks, api, http-interactions]
+        include:
+          - name: all (sqlite)
+            args: --no-default-features --features sqlite,all
+          - name: all (postgres)
+            args: --no-default-features --features postgres,all
+          - name: gateway
+            args: --features gateway
+          - name: custom-clients
+            args: --features custom-clients
+          - name: tasks
+            args: --features tasks
+          - name: api
+            args: --features api
+          - name: http-interactions
+            args: --features http-interactions
+          - name: api + http-interactions
+            args: --features api,http-interactions
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
 
-      - name: Check ${{ matrix.features }} build
-        run: cargo check --features ${{ matrix.features }}
+      - name: Check ${{ matrix.name }} build
+        run: cargo check ${{ matrix.args }}
 
   test:
     name: Rust
