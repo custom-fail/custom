@@ -3,6 +3,7 @@ use crate::commands::context::InteractionContext;
 use crate::context::Context;
 use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
+use crate::utils::constants::MAX_REASON_LENGTH;
 use crate::utils::errors::Error;
 use crate::{extract, get_option, get_required_option};
 use message_template::Context as TemplateContext;
@@ -30,7 +31,7 @@ pub async fn run(
     )
     .to_owned();
 
-    if reason.len() > 512 {
+    if reason.len() > MAX_REASON_LENGTH {
         return Err(Error::from("Reason is too long"));
     }
 

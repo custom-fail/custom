@@ -1,3 +1,4 @@
+use crate::utils::constants::MAX_REASON_LENGTH;
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{Label, TextInput, TextInputStyle};
 use twilight_model::http::interaction::InteractionResponseData;
@@ -51,7 +52,7 @@ impl ModalBuilder {
                     custom_id: "reason".to_string(),
                     #[allow(deprecated)]
                     label: None,
-                    max_length: Some(512),
+                    max_length: Some(MAX_REASON_LENGTH as u16),
                     min_length: None,
                     placeholder: None,
                     required: Some(required),

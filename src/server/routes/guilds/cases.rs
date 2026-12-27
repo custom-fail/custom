@@ -12,6 +12,7 @@ use crate::models::case::{Case, CaseActionType};
 use crate::server::error::{MapErrorIntoInternalRejection, Rejection};
 use crate::server::routes::guilds::permissions::verify_guild_permissions;
 use crate::server::session::{Authenticator, AuthorizationInformation, Sessions, authorize_user};
+use crate::utils::constants::MAX_REASON_LENGTH;
 use crate::{response_type, with_value};
 
 type GuildId = Id<GuildMarker>;
@@ -19,7 +20,6 @@ type GuildId = Id<GuildMarker>;
 const DEFAULT_PAGE: u64 = 1;
 const DEFAULT_LIMIT: u64 = 20;
 const MAX_LIMIT: u64 = 100;
-const MAX_REASON_LENGTH: usize = 512;
 const REQUIRED_PERMISSIONS: Permissions = Permissions::MANAGE_GUILD;
 
 #[derive(Debug, Deserialize)]
