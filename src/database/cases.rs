@@ -250,7 +250,10 @@ impl Database {
         page: u64,
         limit: u64,
     ) -> Result<Vec<Case>, Error> {
-        let offset = (page.saturating_sub(1) * limit) as i64;
+        let offset = page
+            .saturating_sub(1)
+            .saturating_mul(limit)
+            .min(i64::MAX as u64) as i64;
         let mut qb: QueryBuilder<Db> = QueryBuilder::new(
             "SELECT guild_id, case_index, moderator_id, member_id, action, reason, removed, duration, created_at FROM cases",
         );
