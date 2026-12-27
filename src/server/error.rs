@@ -13,7 +13,13 @@ pub enum Rejection {
     #[cfg(feature = "api")]
     Unauthorized,
     #[cfg(feature = "api")]
+    Forbidden,
+    #[cfg(feature = "api")]
     NotMutualGuild,
+    #[cfg(feature = "api")]
+    NotFound(String),
+    #[cfg(feature = "api")]
+    BadRequest(String),
     Internal(anyhow::Error),
 }
 
@@ -29,9 +35,17 @@ impl Display for Rejection {
             #[cfg(feature = "api")]
             Rejection::Unauthorized => f.write_str("Invalid authorization data provided"),
             #[cfg(feature = "api")]
+            Rejection::Forbidden => {
+                f.write_str("You do not have permission to access this guild")
+            }
+            #[cfg(feature = "api")]
             Rejection::NotMutualGuild => {
                 f.write_str("You can't manage this guild without adding bot first")
             }
+            #[cfg(feature = "api")]
+            Rejection::NotFound(msg) => f.write_str(msg),
+            #[cfg(feature = "api")]
+            Rejection::BadRequest(msg) => f.write_str(msg),
             Rejection::Internal(err) => std::fmt::Display::fmt(&err, f),
         }?;
         Ok(())
@@ -80,9 +94,21 @@ pub async fn handle_rejection(rejection: warp::Rejection) -> Result<impl Reply, 
                 Rejection::InvalidSignature => StatusCode::BAD_REQUEST,
                 #[cfg(feature = "api")]
                 Rejection::Unauthorized => StatusCode::UNAUTHORIZED,
+                #[cfg(feature = "api")]
+                Rejection::Forbidden => StatusCode::FORBIDDEN,
+                #[cfg(feature = "api")]
+                Rejection::NotMutualGuild => StatusCode::FORBIDDEN,
+                #[cfg(feature = "api")]
+                Rejection::NotFound(_) => StatusCode::NOT_FOUND,
+                #[cfg(feature = "api")]
+                Rejection::BadRequest(_) => StatusCode::BAD_REQUEST,
                 _ => StatusCode::INTERNAL_SERVER_ERROR,
             },
         )
+    } else if rejection.is_not_found() {
+        warp::reply::with_status("Not Found".to_string(), StatusCode::NOT_FOUND)
+    } else if rejection.find::<warp::reject::InvalidQuery>().is_some() {
+        warp::reply::with_status("Invalid query parameters".to_string(), StatusCode::BAD_REQUEST)
     } else {
         warp::reply::with_status(
             "Internal Server Error".to_string(),

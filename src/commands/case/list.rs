@@ -1,6 +1,7 @@
 use crate::commands::ResponseData;
 use crate::commands::context::{InteractionContext, InteractionHelpers};
 use crate::context::Context;
+use crate::database::cases::{CaseFilter, CaseSortOrder};
 use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::case::CaseActionType;
 use crate::models::config::GuildConfig;
@@ -52,9 +53,15 @@ pub async fn run(
         _ => None,
     };
 
+    let filter = CaseFilter {
+        member_id: Some(*member_id),
+        action: action_type,
+        ..Default::default()
+    };
+
     let case_list = context
         .db
-        .list_cases(guild_id, *member_id, action_type, page, 6)
+        .list_cases(guild_id, &filter, CaseSortOrder::Newest, page, 6)
         .await?;
 
     if case_list.is_empty() {
@@ -63,7 +70,7 @@ pub async fn run(
 
     let counts = context
         .db
-        .count_cases_by_action(guild_id, *member_id, action_type)
+        .count_cases_by_action(guild_id, &filter)
         .await?;
 
     let mut total = 0;
