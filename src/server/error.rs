@@ -109,6 +109,11 @@ pub async fn handle_rejection(rejection: warp::Rejection) -> Result<impl Reply, 
         warp::reply::with_status("Not Found".to_string(), StatusCode::NOT_FOUND)
     } else if rejection.find::<warp::reject::InvalidQuery>().is_some() {
         warp::reply::with_status("Invalid query parameters".to_string(), StatusCode::BAD_REQUEST)
+    } else if rejection
+        .find::<warp::filters::body::BodyDeserializeError>()
+        .is_some()
+    {
+        warp::reply::with_status("Invalid request body".to_string(), StatusCode::BAD_REQUEST)
     } else {
         warp::reply::with_status(
             "Internal Server Error".to_string(),

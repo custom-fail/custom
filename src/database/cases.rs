@@ -201,27 +201,30 @@ impl Database {
 
         row.map(row_to_case).transpose().map_err(Error::from)
     }
+}
 
+impl Database {
     pub async fn update_case_reason(
         &self,
         guild_id: Id<GuildMarker>,
         case_index: i64,
         reason: String,
-    ) -> Result<(), Error> {
-        sqlx::query(
-            "UPDATE cases SET reason = $1 WHERE guild_id = $2 AND case_index = $3 AND removed = 0",
+    ) -> Result<Option<Case>, Error> {
+        let row = sqlx::query(
+            "UPDATE cases
+             SET reason = $1
+             WHERE guild_id = $2 AND case_index = $3 AND removed = 0
+             RETURNING guild_id, case_index, moderator_id, member_id, action, reason, removed, duration, created_at",
         )
         .bind(reason)
         .bind(guild_id.get() as i64)
         .bind(case_index)
-        .execute(&self.pool)
+        .fetch_optional(&self.pool)
         .await?;
 
-        Ok(())
+        row.map(row_to_case).transpose().map_err(Error::from)
     }
-}
 
-impl Database {
     pub async fn remove_case(
         &self,
         guild_id: Id<GuildMarker>,

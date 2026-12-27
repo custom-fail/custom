@@ -19,7 +19,13 @@ type GuildId = Id<GuildMarker>;
 const DEFAULT_PAGE: u64 = 1;
 const DEFAULT_LIMIT: u64 = 20;
 const MAX_LIMIT: u64 = 100;
+const MAX_REASON_LENGTH: usize = 512;
 const REQUIRED_PERMISSIONS: Permissions = Permissions::MANAGE_GUILD;
+
+#[derive(Debug, Deserialize)]
+struct EditCaseBody {
+    reason: String,
+}
 
 #[derive(Debug, Deserialize)]
 struct BrowseCasesQuery {
@@ -66,13 +72,23 @@ pub fn routes(
         .and(with_context.clone())
         .and_then(browse_cases);
 
+    let edit = warp::patch()
+        .and(warp::path!("guilds" / GuildId / "cases" / i64))
+        .and(authorize_user(
+            authenticator.to_owned(),
+            sessions.to_owned(),
+        ))
+        .and(warp::body::json::<EditCaseBody>())
+        .and(with_context.clone())
+        .and_then(edit_case);
+
     let remove = warp::delete()
         .and(warp::path!("guilds" / GuildId / "cases" / i64))
         .and(authorize_user(authenticator, sessions))
         .and(with_context)
         .and_then(delete_case);
 
-    browse.or(remove)
+    browse.or(edit).or(remove)
 }
 
 fn parse_sort_order(raw: Option<&str>) -> Result<CaseSortOrder, String> {
@@ -167,6 +183,41 @@ async fn browse_cases(
         pages,
         counts,
     }))
+}
+
+async fn edit_case(
+    guild_id: GuildId,
+    case_index: i64,
+    info: Arc<AuthorizationInformation>,
+    body: EditCaseBody,
+    context: Arc<Context>,
+) -> Result<impl Reply, warp::Rejection> {
+    if case_index <= 0 {
+        return err!(Rejection::BadRequest(
+            "case_index must be a positive integer".to_string()
+        ));
+    }
+
+    if body.reason.trim().is_empty() {
+        return err!(Rejection::BadRequest("reason cannot be empty".to_string()));
+    }
+
+    if body.reason.len() > MAX_REASON_LENGTH {
+        return err!(Rejection::BadRequest(format!(
+            "reason must be at most {MAX_REASON_LENGTH} characters"
+        )));
+    }
+
+    verify_guild_permissions(guild_id, REQUIRED_PERMISSIONS, &info, &context).await?;
+
+    let updated_case = context
+        .db
+        .update_case_reason(guild_id, case_index, body.reason)
+        .await
+        .map_rejection()?
+        .ok_or_else(|| reject!(Rejection::NotFound(format!("Case #{case_index} not found"))))?;
+
+    Ok(warp::reply::json(&updated_case))
 }
 
 async fn delete_case(
