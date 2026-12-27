@@ -115,6 +115,11 @@ pub async fn handle_rejection(rejection: warp::Rejection) -> Result<impl Reply, 
         .is_some()
     {
         warp::reply::with_status("Invalid request body".to_string(), StatusCode::BAD_REQUEST)
+    } else if rejection.find::<warp::reject::PayloadTooLarge>().is_some() {
+        warp::reply::with_status(
+            "Payload too large".to_string(),
+            StatusCode::PAYLOAD_TOO_LARGE,
+        )
     } else {
         warp::reply::with_status(
             "Internal Server Error".to_string(),

@@ -28,6 +28,7 @@ pub fn run(
     warp::patch()
         .and(warp::path!("guilds" / GuildId / "cases" / i64))
         .and(authorize_user(authenticator, sessions))
+        .and(warp::body::content_length_limit(4 * 1024))
         .and(warp::body::json::<Body>())
         .and(with_value!(context))
         .and_then(handle)
