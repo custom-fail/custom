@@ -2,6 +2,7 @@ use crate::all_macro;
 use crate::database::{Database, Db, DbRow};
 use crate::models::case::{Case, CaseActionType};
 use crate::utils::errors::Error;
+use serde::Deserialize;
 use sqlx::{QueryBuilder, Row};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
@@ -32,11 +33,12 @@ pub struct CaseFilter {
     pub search: Option<String>,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum CaseSortOrder {
     #[default]
-    Newest,
-    Oldest,
+    Descending,
+    Ascending,
 }
 
 fn push_case_filters(qb: &mut QueryBuilder<Db>, guild_id: Id<GuildMarker>, filter: &CaseFilter) {
@@ -254,8 +256,8 @@ impl Database {
         );
         push_case_filters(&mut qb, guild_id, filter);
         match sort {
-            CaseSortOrder::Newest => qb.push(" ORDER BY created_at DESC, case_index DESC"),
-            CaseSortOrder::Oldest => qb.push(" ORDER BY created_at ASC, case_index ASC"),
+            CaseSortOrder::Descending => qb.push(" ORDER BY created_at DESC, case_index DESC"),
+            CaseSortOrder::Ascending => qb.push(" ORDER BY created_at ASC, case_index ASC"),
         };
         qb.push(" LIMIT ");
         qb.push_bind(limit as i64);

@@ -29,7 +29,8 @@ struct Query {
     action: Option<u8>,
     include_removed: Option<bool>,
     search: Option<String>,
-    sort: Option<String>,
+    #[serde(default)]
+    sort: CaseSortOrder,
 }
 
 #[derive(Serialize)]
@@ -61,16 +62,6 @@ pub fn run(
         .and_then(handle)
 }
 
-fn parse_sort_order(raw: Option<&str>) -> Result<CaseSortOrder, String> {
-    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
-        None | Some("") | Some("newest") | Some("desc") => Ok(CaseSortOrder::Newest),
-        Some("oldest") | Some("asc") => Ok(CaseSortOrder::Oldest),
-        Some(other) => Err(format!(
-            "Invalid sort order '{other}'. Expected 'newest' or 'oldest'"
-        )),
-    }
-}
-
 async fn handle(
     guild_id: GuildId,
     info: Arc<AuthorizationInformation>,
@@ -98,9 +89,6 @@ async fn handle(
         )));
     }
 
-    let sort = parse_sort_order(query.sort.as_deref())
-        .map_err(|msg| reject!(Rejection::BadRequest(msg)))?;
-
     let search = query
         .search
         .map(|s| s.trim().to_string())
@@ -118,7 +106,7 @@ async fn handle(
 
     let cases = context
         .db
-        .list_cases(guild_id, &filter, sort, page, limit)
+        .list_cases(guild_id, &filter, query.sort, page, limit)
         .await
         .map_rejection()?;
 

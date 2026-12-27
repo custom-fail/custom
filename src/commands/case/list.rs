@@ -61,7 +61,7 @@ pub async fn run(
 
     let case_list = context
         .db
-        .list_cases(guild_id, &filter, CaseSortOrder::Newest, page, 6)
+        .list_cases(guild_id, &filter, CaseSortOrder::Descending, page, 6)
         .await?;
 
     if case_list.is_empty() {
