@@ -10,6 +10,7 @@ use crate::context::Context;
 use crate::database::cases::{CaseFilter, CaseSortOrder};
 use crate::models::case::{Case, CaseActionType};
 use crate::server::error::{MapErrorIntoInternalRejection, Rejection};
+use crate::server::routes::guilds::permissions::verify_guild_permissions;
 use crate::server::session::{Authenticator, AuthorizationInformation, Sessions, authorize_user};
 use crate::{response_type, with_value};
 
@@ -18,7 +19,7 @@ type GuildId = Id<GuildMarker>;
 const DEFAULT_PAGE: u64 = 1;
 const DEFAULT_LIMIT: u64 = 20;
 const MAX_LIMIT: u64 = 100;
-const ADMIN_PERMISSIONS: Permissions = Permissions::ADMINISTRATOR.union(Permissions::MANAGE_GUILD);
+const REQUIRED_PERMISSIONS: Permissions = Permissions::MANAGE_GUILD;
 
 #[derive(Debug, Deserialize)]
 struct BrowseCasesQuery {
@@ -74,36 +75,6 @@ pub fn routes(
     browse.or(detail)
 }
 
-async fn verify_guild_admin(
-    guild_id: GuildId,
-    info: &AuthorizationInformation,
-    context: &Context,
-) -> Result<(), warp::Rejection> {
-    let guilds = info
-        .http
-        .current_user_guilds()
-        .await
-        .map_rejection()?
-        .model()
-        .await
-        .map_rejection()?;
-
-    let is_admin = guilds.into_iter().any(|guild| {
-        guild.id == guild_id && (guild.owner || guild.permissions.intersects(ADMIN_PERMISSIONS))
-    });
-
-    if !is_admin {
-        return err!(Rejection::Forbidden);
-    }
-
-    let is_mutual = context.db.guild_exists(guild_id).await.map_rejection()?;
-    if !is_mutual {
-        return err!(Rejection::NotMutualGuild);
-    }
-
-    Ok(())
-}
-
 fn parse_sort_order(raw: Option<&str>) -> Result<CaseSortOrder, String> {
     match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
         None | Some("") | Some("newest") | Some("desc") => Ok(CaseSortOrder::Newest),
@@ -147,7 +118,7 @@ async fn browse_cases(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
-    verify_guild_admin(guild_id, &info, &context).await?;
+    verify_guild_permissions(guild_id, REQUIRED_PERMISSIONS, &info, &context).await?;
 
     let filter = CaseFilter {
         member_id: query.member_id,
@@ -210,7 +181,7 @@ async fn get_case(
         ));
     }
 
-    verify_guild_admin(guild_id, &info, &context).await?;
+    verify_guild_permissions(guild_id, REQUIRED_PERMISSIONS, &info, &context).await?;
 
     let case = context
         .db

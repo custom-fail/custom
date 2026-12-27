@@ -11,6 +11,7 @@ use crate::server::session::{Authenticator, AuthorizationInformation, authorize_
 
 pub mod _id;
 pub mod cases;
+pub mod permissions;
 
 #[derive(Serialize, Deserialize)]
 struct Response {
