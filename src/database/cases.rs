@@ -39,11 +39,7 @@ pub enum CaseSortOrder {
     Oldest,
 }
 
-fn push_case_filters(
-    qb: &mut QueryBuilder<Db>,
-    guild_id: Id<GuildMarker>,
-    filter: &CaseFilter,
-) {
+fn push_case_filters(qb: &mut QueryBuilder<Db>, guild_id: Id<GuildMarker>, filter: &CaseFilter) {
     qb.push(" WHERE guild_id = ");
     qb.push_bind(guild_id.get() as i64);
 

@@ -68,10 +68,7 @@ pub async fn run(
         return Err(Error::from("This user has no cases"));
     }
 
-    let counts = context
-        .db
-        .count_cases_by_action(guild_id, &filter)
-        .await?;
+    let counts = context.db.count_cases_by_action(guild_id, &filter).await?;
 
     let mut total = 0;
     let mut counts_data = Vec::with_capacity(counts.len());

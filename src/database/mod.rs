@@ -14,12 +14,6 @@ use twilight_model::id::marker::GuildMarker;
 ))]
 pub mod cases;
 
-#[cfg(any(
-    feature = "gateway",
-    feature = "custom-clients",
-    feature = "http-interactions"
-))]
-pub mod scoreboards;
 #[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
 pub mod clients;
 #[cfg(feature = "api")]
@@ -33,6 +27,12 @@ pub mod configs;
 ))]
 pub mod guilds;
 pub mod message_packs;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
+pub mod scoreboards;
 #[cfg(any(
     feature = "gateway",
     feature = "custom-clients",

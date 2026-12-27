@@ -35,9 +35,7 @@ impl Display for Rejection {
             #[cfg(feature = "api")]
             Rejection::Unauthorized => f.write_str("Invalid authorization data provided"),
             #[cfg(feature = "api")]
-            Rejection::Forbidden => {
-                f.write_str("You do not have permission to access this guild")
-            }
+            Rejection::Forbidden => f.write_str("You do not have permission to access this guild"),
             #[cfg(feature = "api")]
             Rejection::NotMutualGuild => {
                 f.write_str("You can't manage this guild without adding bot first")
@@ -108,7 +106,10 @@ pub async fn handle_rejection(rejection: warp::Rejection) -> Result<impl Reply, 
     } else if rejection.is_not_found() {
         warp::reply::with_status("Not Found".to_string(), StatusCode::NOT_FOUND)
     } else if rejection.find::<warp::reject::InvalidQuery>().is_some() {
-        warp::reply::with_status("Invalid query parameters".to_string(), StatusCode::BAD_REQUEST)
+        warp::reply::with_status(
+            "Invalid query parameters".to_string(),
+            StatusCode::BAD_REQUEST,
+        )
     } else if rejection
         .find::<warp::filters::body::BodyDeserializeError>()
         .is_some()
