@@ -162,6 +162,26 @@ impl Database {
         Ok(next as u64)
     }
 
+    pub async fn find_case(
+        &self,
+        guild_id: Id<GuildMarker>,
+        case_index: i64,
+        removed: bool,
+    ) -> Result<Option<Case>, Error> {
+        let row = sqlx::query(
+            "SELECT guild_id, case_index, moderator_id, member_id, action, reason, removed, duration, created_at
+             FROM cases
+             WHERE guild_id = $1 AND case_index = $2 AND removed = $3",
+        )
+        .bind(guild_id.get() as i64)
+        .bind(case_index)
+        .bind(if removed { 1_i64 } else { 0_i64 })
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(row_to_case).transpose().map_err(Error::from)
+    }
+
     pub async fn find_last_case(
         &self,
         guild_id: Id<GuildMarker>,

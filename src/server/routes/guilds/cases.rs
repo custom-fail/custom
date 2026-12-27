@@ -66,22 +66,13 @@ pub fn routes(
         .and(with_context.clone())
         .and_then(browse_cases);
 
-    let detail = warp::get()
-        .and(warp::path!("guilds" / GuildId / "cases" / i64))
-        .and(authorize_user(
-            authenticator.to_owned(),
-            sessions.to_owned(),
-        ))
-        .and(with_context.clone())
-        .and_then(get_case);
-
     let remove = warp::delete()
         .and(warp::path!("guilds" / GuildId / "cases" / i64))
         .and(authorize_user(authenticator, sessions))
         .and(with_context)
         .and_then(delete_case);
 
-    browse.or(detail).or(remove)
+    browse.or(remove)
 }
 
 fn parse_sort_order(raw: Option<&str>) -> Result<CaseSortOrder, String> {
@@ -176,30 +167,6 @@ async fn browse_cases(
         pages,
         counts,
     }))
-}
-
-async fn get_case(
-    guild_id: GuildId,
-    case_index: i64,
-    info: Arc<AuthorizationInformation>,
-    context: Arc<Context>,
-) -> Result<impl Reply, warp::Rejection> {
-    if case_index <= 0 {
-        return err!(Rejection::BadRequest(
-            "case_index must be a positive integer".to_string()
-        ));
-    }
-
-    verify_guild_permissions(guild_id, REQUIRED_PERMISSIONS, &info, &context).await?;
-
-    let case = context
-        .db
-        .find_case(guild_id, case_index, false)
-        .await
-        .map_rejection()?
-        .ok_or_else(|| reject!(Rejection::NotFound(format!("Case #{case_index} not found"))))?;
-
-    Ok(warp::reply::json(&case))
 }
 
 async fn delete_case(
