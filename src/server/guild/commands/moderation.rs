@@ -4,6 +4,7 @@ use crate::server::guild::commands::{
     choice, default_option, defaults_command, define_command, define_context_menu, if_enabled,
     options,
 };
+use crate::utils::constants::MAX_REASON_LENGTH;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionType, CommandOptionValue,
 };
@@ -16,7 +17,8 @@ fn moderation_action(reason_required: bool) -> Vec<CommandOption> {
             "reason",
             "Reason for punishment",
             CommandOptionType::String,
-            reason_required
+            reason_required,
+            MAX_REASON_LENGTH
         ),
     ]
 }
@@ -36,7 +38,8 @@ fn moderation_action_with_duration(
         "reason",
         "Reason for punishment",
         CommandOptionType::String,
-        reason_required
+        reason_required,
+        MAX_REASON_LENGTH
     );
 
     if reason_required && !duration_required {

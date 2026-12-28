@@ -7,6 +7,7 @@ use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
 use crate::models::config::moderation::MuteMode;
 use crate::models::task::{Task, TaskAction};
+use crate::utils::constants::MAX_REASON_LENGTH;
 use crate::utils::constants::duration::{DAY, MINUTE};
 use crate::utils::errors::Error;
 use crate::utils::modals::{ModalBuilder, RepetitiveTextInput};
@@ -25,7 +26,6 @@ use twilight_model::http::interaction::InteractionResponseType;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GenericMarker, GuildMarker, RoleMarker, UserMarker};
 use twilight_model::util::datetime::Timestamp;
-use crate::utils::constants::MAX_REASON_LENGTH;
 
 pub async fn run(
     interaction: InteractionContext,
@@ -67,8 +67,12 @@ pub async fn run(
     )
     .cloned();
 
-    if let Some(reason) = &reason && reason.chars().count() > MAX_REASON_LENGTH {
-        return Err(Error::from(format!("Reason can't be longer than {MAX_REASON_LENGTH}")));
+    if let Some(reason) = &reason
+        && reason.chars().count() > MAX_REASON_LENGTH
+    {
+        return Err(Error::from(format!(
+            "Reason can't be longer than {MAX_REASON_LENGTH} characters"
+        )));
     }
 
     let case_type = command_to_action_type(interaction.command_text.as_str(), &config)
