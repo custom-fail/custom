@@ -7,7 +7,7 @@ use warp::{Filter, Reply};
 
 use crate::context::Context;
 use crate::server::error::{MapErrorIntoInternalRejection, Rejection};
-use crate::server::routes::guilds::cases::REQUIRED_PERMISSIONS;
+use crate::server::routes::guilds::cases::REQUIRED_WRITE_PERMISSIONS;
 use crate::server::routes::guilds::permissions::verify_guild_permissions;
 use crate::server::session::{Authenticator, AuthorizationInformation, Sessions, authorize_user};
 use crate::utils::constants::MAX_REASON_LENGTH;
@@ -57,7 +57,7 @@ async fn handle(
         )));
     }
 
-    verify_guild_permissions(guild_id, REQUIRED_PERMISSIONS, &info, &context).await?;
+    verify_guild_permissions(guild_id, REQUIRED_WRITE_PERMISSIONS, &info, &context).await?;
 
     let updated_case = context
         .db

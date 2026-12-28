@@ -9,7 +9,7 @@ use crate::context::Context;
 use crate::database::cases::{CaseFilter, CaseSortOrder};
 use crate::models::case::{Case, CaseActionType};
 use crate::server::error::{MapErrorIntoInternalRejection, Rejection};
-use crate::server::routes::guilds::cases::REQUIRED_PERMISSIONS;
+use crate::server::routes::guilds::cases::REQUIRED_READ_PERMISSIONS;
 use crate::server::routes::guilds::permissions::verify_guild_permissions;
 use crate::server::session::{Authenticator, AuthorizationInformation, Sessions, authorize_user};
 use crate::{response_type, with_value};
@@ -94,7 +94,7 @@ async fn handle(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
-    verify_guild_permissions(guild_id, REQUIRED_PERMISSIONS, &info, &context).await?;
+    verify_guild_permissions(guild_id, REQUIRED_READ_PERMISSIONS, &info, &context).await?;
 
     let filter = CaseFilter {
         member_id: query.member_id,

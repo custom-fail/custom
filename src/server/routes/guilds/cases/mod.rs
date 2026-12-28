@@ -11,7 +11,8 @@ pub mod edit;
 pub mod list;
 pub mod remove;
 
-pub(super) const REQUIRED_PERMISSIONS: Permissions = Permissions::MANAGE_GUILD;
+pub(super) const REQUIRED_READ_PERMISSIONS: Permissions = Permissions::MANAGE_GUILD;
+pub(super) const REQUIRED_WRITE_PERMISSIONS: Permissions = Permissions::ADMINISTRATOR;
 
 pub fn routes(
     context: Arc<Context>,
