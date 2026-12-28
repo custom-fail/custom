@@ -9,14 +9,13 @@ use crate::models::config::moderation::MuteMode;
 use crate::models::task::{Task, TaskAction};
 use crate::utils::constants::MAX_REASON_LENGTH;
 use crate::utils::constants::duration::{DAY, MINUTE};
+use crate::utils::duration::parse_duration;
 use crate::utils::errors::Error;
 use crate::utils::modals::{ModalBuilder, RepetitiveTextInput};
 use crate::utils::uppercase::FirstLetterToUpperCase;
 use crate::{extract, get_option, get_required_option};
-use chrono::Utc;
-use humantime::Duration;
+use jiff::SignedDuration;
 use message_template::Context as TemplateContext;
-use std::str::FromStr;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_http::error::ErrorType;
@@ -101,9 +100,12 @@ pub async fn run(
 
     let duration = match duration {
         Some(duration) => {
-            let duration = Duration::from_str(duration.as_str())
-                .map_err(|_| "Invalid duration string (try 3m, 10s, 2d)")?;
-            let end_at = Utc::now().timestamp() + (duration.as_secs() as i64);
+            let duration = parse_duration(duration.as_str())
+                .ok_or("Invalid duration string (try 3m, 10s, 2d)")?;
+            let end_at = jiff::Timestamp::now()
+                .checked_add(duration)
+                .map_err(|_| "Invalid duration string (try 3m, 10s, 2d)")?
+                .as_second();
             Some((duration, end_at))
         }
         None => None,
@@ -162,13 +164,13 @@ pub async fn run(
 
     let case = Case {
         moderator_id: user_id,
-        created_at: Utc::now().timestamp_millis(),
+        created_at: jiff::Timestamp::now().as_millisecond(),
         guild_id,
         member_id: target_id,
         action: case_type,
         reason,
         removed: false,
-        duration: duration.map(|(d, _)| d.as_secs() as i64),
+        duration: duration.map(|(d, _)| d.as_secs()),
         index,
     };
 
@@ -245,9 +247,8 @@ pub async fn run(
 }
 
 /// Return true when the duration is correct
-fn verify_mute_duration(duration: Duration) -> bool {
-    let duration_millis = duration.as_millis() as usize;
-    duration_millis > MINUTE && duration_millis < DAY * 90
+fn verify_mute_duration(duration: SignedDuration) -> bool {
+    duration > MINUTE && duration < DAY * 90
 }
 
 fn command_to_action_type(command_name: &str, config: &GuildConfig) -> Option<CaseActionType> {

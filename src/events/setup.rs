@@ -12,7 +12,7 @@ pub async fn run(
     twilight_http: Arc<Client>
 ) -> Result<(), Error> {
     if let Some(joined_at) = joined_at {
-        if chrono::Utc::now().timestamp_millis() - (joined_at.as_micros() / 1000) > 2 * 1000 {
+        if jiff::Timestamp::now().as_millisecond() - (joined_at.as_micros() / 1000) > 2 * 1000 {
             return Ok(())
         }
     } else { return Ok(()); };

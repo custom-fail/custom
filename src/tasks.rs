@@ -3,7 +3,7 @@ use crate::gateway::clients::DiscordClients;
 use crate::models::config::GuildConfig;
 use crate::models::task::{Task, TaskAction};
 use crate::ok_or_skip;
-use chrono::Utc;
+use jiff::Timestamp;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::task::JoinHandle;
@@ -46,7 +46,8 @@ pub async fn interval(db: Database, discord_clients: DiscordClients, discord_htt
 }
 
 pub async fn execute_task(task: Task, config: GuildConfig, discord_http: Arc<Client>) {
-    let execute_in = u64::try_from(task.execute_at - Utc::now().timestamp_millis()).unwrap_or(0); // If number is negative set it to 0 (execute it now)
+    let execute_in =
+        u64::try_from(task.execute_at - Timestamp::now().as_millisecond()).unwrap_or(0); // If number is negative set it to 0 (execute it now)
     tokio::time::sleep_until(Instant::now() + Duration::from_millis(execute_in)).await;
 
     run_action(task, config, discord_http).await.ok();
