@@ -9,10 +9,9 @@ all_macro!(
         feature = "custom-clients",
         feature = "http-interactions"
     ));
-    use humantime::format_duration;
+    use crate::utils::duration::format_duration;
     use serde_json::Value;
     use serde_json::json;
-    use std::time::Duration;
 );
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -85,7 +84,7 @@ impl Case {
             "moderatorId": self.moderator_id,
             "action": format!("{:?}", self.action),
             "reason": self.reason,
-            "duration": self.duration.map(|d| format_duration(Duration::from_secs(d as u64)).to_string()),
+            "duration": self.duration.map(|d| format_duration(d, self.created_at)),
             "createdAt": self.created_at,
             "createdAtSecs": self.created_at / 1000,
             "removed": self.removed,
