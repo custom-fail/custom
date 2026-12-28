@@ -12,7 +12,6 @@ use crate::utils::errors::Error;
 use crate::utils::modals::{ModalBuilder, RepetitiveTextInput};
 use crate::utils::uppercase::FirstLetterToUpperCase;
 use crate::{extract, get_option, get_required_option};
-use chrono::Utc;
 use humantime::Duration;
 use message_template::Context as TemplateContext;
 use std::str::FromStr;
@@ -94,7 +93,7 @@ pub async fn run(
         Some(duration) => {
             let duration = Duration::from_str(duration.as_str())
                 .map_err(|_| "Invalid duration string (try 3m, 10s, 2d)")?;
-            let end_at = Utc::now().timestamp() + (duration.as_secs() as i64);
+            let end_at = jiff::Timestamp::now().as_second() + (duration.as_secs() as i64);
             Some((duration, end_at))
         }
         None => None,
@@ -153,7 +152,7 @@ pub async fn run(
 
     let case = Case {
         moderator_id: user_id,
-        created_at: Utc::now().timestamp_millis(),
+        created_at: jiff::Timestamp::now().as_millisecond(),
         guild_id,
         member_id: target_id,
         action: case_type,

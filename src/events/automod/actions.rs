@@ -1,4 +1,4 @@
-use chrono::Utc;
+use jiff::Timestamp;
 use twilight_model::channel::message::Embed;
 use twilight_model::channel::message::embed::EmbedAuthor;
 use std::sync::Arc;
@@ -115,7 +115,7 @@ async fn timeout(
     discord_http: Arc<Client>,
     config: Timeout
 ) -> Result<(), ()> {
-    let timeout_end = Utc::now().timestamp() + (config.duration as i64);
+    let timeout_end = Timestamp::now().as_second() + (config.duration as i64);
     let timestamp =
         twilight_model::util::datetime::Timestamp::from_secs(timeout_end).map_err(|_| ())?;
 

@@ -3,7 +3,7 @@ use crate::database::Database;
 use crate::models::task::{Task, TaskAction};
 use crate::utils::errors::Error;
 #[cfg(feature = "tasks")]
-use chrono::Utc;
+use jiff::Timestamp;
 #[cfg(any(feature = "gateway", feature = "custom-clients"))]
 use twilight_model::id::marker::GuildMarker;
 all_macro!(
@@ -75,7 +75,7 @@ impl Database {
 
     #[cfg(feature = "tasks")]
     pub async fn get_and_delete_future_tasks(&self, after_ms: u64) -> Result<Vec<Task>, Error> {
-        let cutoff = Utc::now().timestamp_millis() + after_ms as i64;
+        let cutoff = Timestamp::now().as_millisecond() + after_ms as i64;
 
         let rows = sqlx::query(
             "DELETE FROM tasks
