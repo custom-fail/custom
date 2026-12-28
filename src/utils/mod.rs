@@ -1,6 +1,12 @@
 pub mod avatars;
 pub mod config;
 pub mod constants;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
+pub mod duration;
 pub mod embeds;
 pub mod errors;
 pub mod macros;
