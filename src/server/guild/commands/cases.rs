@@ -2,6 +2,7 @@ use crate::models::config::GuildConfig;
 use crate::server::guild::commands::{
     choice, default_option, defaults_command, if_enabled, options, subcommand,
 };
+use crate::utils::constants::MAX_REASON_LENGTH;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionType, CommandOptionValue, CommandType,
 };
@@ -114,7 +115,7 @@ pub(super) fn add_case_command(config: &GuildConfig, commands: &mut Vec<Command>
                     description: "New reason".to_string(),
                     kind: CommandOptionType::String,
                     required: Some(true),
-                    max_length: Some(512),
+                    max_length: Some(MAX_REASON_LENGTH as u16),
                     ..default_option()
                 }
             ]

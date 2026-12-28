@@ -1,0 +1,146 @@
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use twilight_model::id::Id;
+use twilight_model::id::marker::{GuildMarker, UserMarker};
+use warp::{Filter, Reply};
+
+use crate::context::Context;
+use crate::database::cases::{CaseFilter, CaseSortOrder};
+use crate::models::case::{Case, CaseActionType};
+use crate::server::error::{MapErrorIntoInternalRejection, Rejection};
+use crate::server::routes::guilds::cases::REQUIRED_READ_PERMISSIONS;
+use crate::server::routes::guilds::permissions::verify_guild_permissions;
+use crate::server::session::{Authenticator, AuthorizationInformation, Sessions, authorize_user};
+use crate::{response_type, with_value};
+
+type GuildId = Id<GuildMarker>;
+
+const DEFAULT_PAGE: u64 = 1;
+const DEFAULT_LIMIT: u64 = 20;
+const MAX_LIMIT: u64 = 100;
+
+#[derive(Debug, Deserialize)]
+struct Query {
+    page: Option<u64>,
+    limit: Option<u64>,
+    member_id: Option<Id<UserMarker>>,
+    moderator_id: Option<Id<UserMarker>>,
+    action: Option<u8>,
+    include_removed: Option<bool>,
+    search: Option<String>,
+    #[serde(default)]
+    sort: CaseSortOrder,
+}
+
+#[derive(Serialize)]
+struct ActionCountItem {
+    action: CaseActionType,
+    count: u64,
+}
+
+#[derive(Serialize)]
+struct Response {
+    cases: Vec<Case>,
+    page: u64,
+    limit: u64,
+    total: u64,
+    pages: u64,
+    counts: Vec<ActionCountItem>,
+}
+
+pub fn run(
+    context: Arc<Context>,
+    authenticator: Arc<Authenticator>,
+    sessions: Arc<Sessions>,
+) -> response_type!() {
+    warp::get()
+        .and(warp::path!("guilds" / GuildId / "cases"))
+        .and(authorize_user(authenticator, sessions))
+        .and(warp::query::<Query>())
+        .and(with_value!(context))
+        .and_then(handle)
+}
+
+async fn handle(
+    guild_id: GuildId,
+    info: Arc<AuthorizationInformation>,
+    query: Query,
+    context: Arc<Context>,
+) -> Result<impl Reply, warp::Rejection> {
+    let page = query.page.unwrap_or(DEFAULT_PAGE);
+    if page == 0 {
+        return err!(Rejection::BadRequest("page must be at least 1".to_string()));
+    }
+
+    let limit = query.limit.unwrap_or(DEFAULT_LIMIT);
+    if limit == 0 {
+        return err!(Rejection::BadRequest(
+            "limit must be at least 1".to_string()
+        ));
+    }
+    let limit = limit.min(MAX_LIMIT);
+
+    if let Some(action) = query.action
+        && matches!(CaseActionType::from(action), CaseActionType::Unknown(_))
+    {
+        return err!(Rejection::BadRequest(format!(
+            "Invalid action filter '{action}'"
+        )));
+    }
+
+    let search = query
+        .search
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    verify_guild_permissions(guild_id, REQUIRED_READ_PERMISSIONS, &info, &context).await?;
+
+    let filter = CaseFilter {
+        member_id: query.member_id,
+        moderator_id: query.moderator_id,
+        action: query.action,
+        include_removed: query.include_removed.unwrap_or(false),
+        search,
+    };
+
+    let cases = context
+        .db
+        .list_cases(guild_id, &filter, query.sort, page, limit)
+        .await
+        .map_rejection()?;
+
+    let action_counts = context
+        .db
+        .count_cases_by_action(guild_id, &filter)
+        .await
+        .map_rejection()?;
+
+    let mut total: u64 = 0;
+    let counts = action_counts
+        .into_iter()
+        .map(|item| {
+            let count = item.count as u64;
+            total += count;
+            ActionCountItem {
+                action: CaseActionType::from(item.action),
+                count,
+            }
+        })
+        .collect();
+
+    let pages = if total == 0 {
+        0
+    } else {
+        total.div_ceil(limit)
+    };
+
+    Ok(warp::reply::json(&Response {
+        cases,
+        page,
+        limit,
+        total,
+        pages,
+        counts,
+    }))
+}

@@ -10,6 +10,8 @@ use crate::server::error::MapErrorIntoInternalRejection;
 use crate::server::session::{Authenticator, AuthorizationInformation, authorize_user, Sessions};
 
 pub mod _id;
+pub mod cases;
+pub mod permissions;
 
 #[derive(Serialize, Deserialize)]
 struct Response {
@@ -22,6 +24,7 @@ pub fn list(context: Arc<Context>, authenticator: Arc<Authenticator>, sessions: 
 
     warp::get()
         .and(warp::path("guilds"))
+        .and(warp::path::end())
         .and(authorize_user(authenticator, sessions))
         .and(with_context)
         .and_then(run)

@@ -1,7 +1,8 @@
 #[cfg(any(
     feature = "gateway",
     feature = "custom-clients",
-    feature = "http-interactions"
+    feature = "http-interactions",
+    feature = "api"
 ))]
 pub mod case;
 pub mod config;

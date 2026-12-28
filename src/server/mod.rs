@@ -77,8 +77,9 @@ mod http_server {
             .allow_headers([
                 HeaderName::from_str("Authorization").unwrap(),
                 HeaderName::from_str("User-Id").unwrap(),
+                HeaderName::from_str("Content-Type").unwrap(),
             ])
-            .allow_methods([Method::GET, Method::POST])
+            .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
             .allow_credentials(true)
             .build();
 
