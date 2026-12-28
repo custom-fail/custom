@@ -2,6 +2,7 @@ pub mod case;
 pub mod context;
 pub mod moderation;
 pub mod options;
+pub mod permissions;
 pub mod settings;
 pub mod top;
 

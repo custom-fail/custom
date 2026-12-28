@@ -41,7 +41,11 @@ pub async fn on_event(
             self::cache::on_guild_update(&context.db, discord_http, event).await.ok();
         },
         Event::GuildDelete(event) => {
+            context.permissions.invalidate_guild(event.id);
             self::cache::delete_guild(&context.db, event.id).await.ok();
+        },
+        Event::CommandPermissionsUpdate(event) => {
+            context.permissions.replace_command_permissions(event.0);
         },
         Event::RoleCreate(event) => {
             self::cache::on_role_upsert(&context.db, discord_http, event.guild_id, event.role).await.ok();
