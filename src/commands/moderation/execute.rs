@@ -239,8 +239,7 @@ pub async fn run(
 
 /// Return true when the duration is correct
 fn verify_mute_duration(duration: SignedDuration) -> bool {
-    let duration_millis = duration.as_millis();
-    duration_millis > MINUTE as i128 && duration_millis < DAY as i128 * 90
+    duration > MINUTE && duration < DAY * 90
 }
 
 fn command_to_action_type(command_name: &str, config: &GuildConfig) -> Option<CaseActionType> {
