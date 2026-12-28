@@ -41,22 +41,34 @@ pub mod scoreboards;
 ))]
 pub mod tasks;
 
-#[cfg(feature = "sqlite")]
-#[allow(dead_code)]
+#[cfg(all(
+    feature = "sqlite",
+    any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions",
+        feature = "api"
+    )
+))]
 pub type Db = sqlx::Sqlite;
 #[cfg(feature = "sqlite")]
 pub type DbPool = sqlx::SqlitePool;
 #[cfg(feature = "sqlite")]
-#[allow(dead_code)]
 pub type DbRow = sqlx::sqlite::SqliteRow;
 
-#[cfg(feature = "postgres")]
-#[allow(dead_code)]
+#[cfg(all(
+    feature = "postgres",
+    any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions",
+        feature = "api"
+    )
+))]
 pub type Db = sqlx::Postgres;
 #[cfg(feature = "postgres")]
 pub type DbPool = sqlx::PgPool;
 #[cfg(feature = "postgres")]
-#[allow(dead_code)]
 pub type DbRow = sqlx::postgres::PgRow;
 
 #[derive(Clone)]
