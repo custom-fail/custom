@@ -10,9 +10,9 @@ use warp::ws::Ws;
 use crate::{response_type, with_value};
 use crate::context::Context;
 use crate::gateway::clients::DiscordClients;
-use crate::server::error::{MapErrorIntoInternalRejection, Rejection};
 use crate::server::guild::editing::GuildsEditing;
 use crate::server::guild::ws::handle_connection;
+use crate::server::routes::guilds::permissions::verify_guild_permissions;
 use crate::server::session::{Authenticator, AuthorizationInformation, Sessions, query_authorize_user};
 
 type GuildId = Id<GuildMarker>;
@@ -73,14 +73,7 @@ async fn check_guild(
     info: Arc<AuthorizationInformation>,
     context: Arc<Context>
 ) -> Result<(Arc<AuthorizationInformation>, CurrentUserGuild), warp::Rejection> {
-    let guild = info.http.current_user_guilds()
-        .await.map_rejection()?.model().await.map_rejection()?
-        .into_iter().find(|guild| {
-            guild.id == guild_id && (guild.owner || guild.permissions.intersects(MINIMAL_REQUIRED_PERMISSIONS))
-        }).ok_or(Rejection::NotMutualGuild)?;
-
-    let is_mutual = context.db.guild_exists(guild_id).await.map_rejection()?;
-    if !is_mutual { return err!(Rejection::NotMutualGuild) }
+    let guild = verify_guild_permissions(guild_id, MINIMAL_REQUIRED_PERMISSIONS, &info, &context).await?;
 
     Ok((info, guild))
 }

@@ -42,8 +42,8 @@ pub async fn on_guild_update(
 ) -> Result<(), ()> {
     let guild_id = event.0.id;
     let channels = match db.get_guild(guild_id).await {
-        Ok(existing) => existing.channels,
-        Err(_) => return fetch_and_set(db, discord_http, guild_id).await,
+        Ok(Some(existing)) => existing.channels,
+        Ok(None) | Err(_) => return fetch_and_set(db, discord_http, guild_id).await,
     };
 
     let mut partial = PartialGuild {
@@ -63,7 +63,7 @@ pub async fn on_role_upsert(
     guild_id: Id<GuildMarker>,
     role: Role,
 ) -> Result<(), ()> {
-    let Ok(mut guild) = db.get_guild(guild_id).await else {
+    let Ok(Some(mut guild)) = db.get_guild(guild_id).await else {
         return fetch_and_set(db, discord_http, guild_id).await;
     };
 
@@ -83,7 +83,7 @@ pub async fn on_role_delete(
     guild_id: Id<GuildMarker>,
     role_id: Id<RoleMarker>,
 ) -> Result<(), ()> {
-    let Ok(mut guild) = db.get_guild(guild_id).await else {
+    let Ok(Some(mut guild)) = db.get_guild(guild_id).await else {
         return fetch_and_set(db, discord_http, guild_id).await;
     };
 
@@ -97,7 +97,7 @@ pub async fn on_channel_upsert(
     guild_id: Id<GuildMarker>,
     channel: Channel,
 ) -> Result<(), ()> {
-    let Ok(mut guild) = db.get_guild(guild_id).await else {
+    let Ok(Some(mut guild)) = db.get_guild(guild_id).await else {
         return fetch_and_set(db, discord_http, guild_id).await;
     };
 
@@ -121,7 +121,7 @@ pub async fn on_channel_delete(
     guild_id: Id<GuildMarker>,
     channel_id: Id<ChannelMarker>,
 ) -> Result<(), ()> {
-    let Ok(mut guild) = db.get_guild(guild_id).await else {
+    let Ok(Some(mut guild)) = db.get_guild(guild_id).await else {
         return fetch_and_set(db, discord_http, guild_id).await;
     };
 

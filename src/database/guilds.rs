@@ -1,8 +1,14 @@
-use crate::database::{Database, Db};
+use crate::all_macro;
+use crate::database::Database;
 use crate::utils::errors::Error;
 use serde::{Deserialize, Serialize};
-use sqlx::QueryBuilder;
+#[cfg(any(feature = "gateway", feature = "custom-clients", feature = "api"))]
 use twilight_http::Client;
+all_macro!(
+    cfg(feature = "api");
+    use crate::database::Db;
+    use sqlx::QueryBuilder;
+);
 use twilight_model::channel::{Channel, ChannelType};
 use twilight_model::guild::{Permissions, Role};
 use twilight_model::id::Id;
@@ -93,6 +99,7 @@ pub struct PartialGuild {
     pub channels: Vec<PartialChannel>,
 }
 
+#[cfg(any(feature = "gateway", feature = "custom-clients", feature = "api"))]
 impl PartialGuild {
     pub fn sort(&mut self) {
         self.roles.sort_by_key(|role| role.position);
@@ -101,6 +108,7 @@ impl PartialGuild {
 }
 
 impl Database {
+    #[cfg(any(feature = "gateway", feature = "custom-clients", feature = "api"))]
     pub async fn fetch_and_set_guild(
         &self,
         discord_http: &Client,
@@ -122,6 +130,7 @@ impl Database {
         Ok(partial)
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients", feature = "api"))]
     pub async fn set_guild(&self, id: Id<GuildMarker>, guild: PartialGuild) -> Result<(), Error> {
         let data = serde_json::to_string(&guild)?;
 
@@ -137,15 +146,18 @@ impl Database {
         Ok(())
     }
 
-    pub async fn get_guild(&self, id: Id<GuildMarker>) -> Result<PartialGuild, Error> {
-        let (data,): (String,) = sqlx::query_as("SELECT data FROM guilds WHERE guild_id = $1")
+    pub async fn get_guild(&self, id: Id<GuildMarker>) -> Result<Option<PartialGuild>, Error> {
+        let row: Option<(String,)> = sqlx::query_as("SELECT data FROM guilds WHERE guild_id = $1")
             .bind(id.get() as i64)
-            .fetch_one(&self.pool)
+            .fetch_optional(&self.pool)
             .await?;
 
-        serde_json::from_str(&data).map_err(Error::from)
+        row.map(|(data,)| serde_json::from_str(&data))
+            .transpose()
+            .map_err(Error::from)
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub async fn delete_guild(&self, id: Id<GuildMarker>) -> Result<(), Error> {
         sqlx::query("DELETE FROM guilds WHERE guild_id = $1")
             .bind(id.get() as i64)
@@ -155,6 +167,7 @@ impl Database {
         Ok(())
     }
 
+    #[cfg(feature = "api")]
     pub async fn guild_exists(&self, id: Id<GuildMarker>) -> Result<bool, Error> {
         let row: Option<(i64,)> =
             sqlx::query_as("SELECT guild_id FROM guilds WHERE guild_id = $1 LIMIT 1")
@@ -165,6 +178,7 @@ impl Database {
         Ok(row.is_some())
     }
 
+    #[cfg(feature = "api")]
     pub async fn filter_mutual_guilds(
         &self,
         ids: &[Id<GuildMarker>],

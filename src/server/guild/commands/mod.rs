@@ -63,6 +63,17 @@ macro_rules! options {
             ..default_option()
         }
     };
+
+    ($name: expr, $description: expr, $kind: expr, $required: expr, $max_length: expr) => {
+        CommandOption {
+            name: $name.to_string(),
+            kind: $kind,
+            required: Some($required),
+            description: $description.to_string(),
+            max_length: Some($max_length as u16),
+            ..default_option()
+        }
+    };
 }
 pub(self) use options;
 
@@ -95,8 +106,8 @@ macro_rules! define_context_menu {
 pub(self) use define_context_menu;
 
 macro_rules! define_command {
-    ($name: tt, $command_name: expr, $description: expr, $options: expr, $permissions: expr) => {
-        fn $name() -> Command {
+    ($name: ident $(($($arg: ident: $arg_ty: ty),* $(,)?))?, $command_name: expr, $description: expr, $options: expr, $permissions: expr) => {
+        fn $name($($($arg: $arg_ty),*)?) -> Command {
             twilight_model::application::command::Command {
                 name: $command_name.to_string(),
                 description: $description.to_string(),

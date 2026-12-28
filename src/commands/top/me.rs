@@ -1,10 +1,10 @@
 use crate::commands::ResponseData;
 use crate::commands::context::InteractionContext;
 use crate::context::Context;
+use crate::database::scoreboards::ScoreboardPeriod;
 use crate::extract;
 use crate::message_packs::{MessageContextExt, MessageKey};
 use crate::models::config::GuildConfig;
-use crate::utils::errors::Error;
 use message_template::context;
 use serde_json::{Value as JsonValue, json};
 use std::sync::Arc;
@@ -27,58 +27,34 @@ pub async fn run(
         .get(1)
         .cloned()
         .ok_or("Invalid command")?;
-    if !["week", "day"].contains(&week_or_day.as_str()) {
-        return Err(Error::from("Invalid command"));
-    }
+    let period = ScoreboardPeriod::from_str(&week_or_day).ok_or("Invalid command")?;
 
-    let (user_score, user_position) = context
-        .db
-        .get_by_user(format!("top_{week_or_day}.{guild_id}"), user.id)
-        .await?;
+    let (stats, top_entries) = tokio::try_join!(
+        context
+            .db
+            .get_scoreboard_user_stats(guild_id, period, user.id),
+        context.db.get_scoreboard_top(guild_id, period, 3),
+    )?;
 
-    let leaderboard: Vec<JsonValue> = context
-        .db
-        .get_all(format!("top_{week_or_day}.{guild_id}"), 3)
-        .await?
+    let leaderboard: Vec<JsonValue> = top_entries
         .into_iter()
         .enumerate()
-        .map(|(index, (user_id, score))| {
+        .map(|(index, entry)| {
             json!({
                 "place": index + 1,
-                "user_id": user_id,
-                "score": score,
+                "userId": entry.user_id,
+                "score": entry.score,
             })
         })
         .collect();
 
-    let user_after_score = if user_position > 0 {
-        context
-            .db
-            .get_by_position(
-                format!("top_{week_or_day}.{guild_id}"),
-                (user_position - 1) as usize,
-            )
-            .await?
-    } else {
-        None
-    };
-
-    let user_before_score = context
-        .db
-        .get_by_position(
-            format!("top_{week_or_day}.{guild_id}"),
-            (user_position + 1) as usize,
-        )
-        .await?;
-
-    let user_position = user_position + 1;
     let template_context = context! {
-        "week_or_day": week_or_day,
+        "weekOrDay": week_or_day,
         "leaderboard": leaderboard,
-        "user_position": user_position,
-        "user_score": user_score,
-        "user_after_score": user_after_score,
-        "user_before_score": user_before_score,
+        "userPosition": (stats.position),
+        "userScore": (stats.score),
+        "userAfterScore": (stats.next_higher_score),
+        "userBeforeScore": (stats.next_lower_score),
     }
     .with_interaction(&interaction.orginal, &context.db, guild_id);
 

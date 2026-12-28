@@ -1,13 +1,3 @@
-pub mod cases;
-#[cfg(any(feature = "tasks", feature = "custom-clients"))]
-pub mod clients;
-pub mod commands;
-pub mod configs;
-pub mod guilds;
-pub mod message_packs;
-pub mod scoreboards;
-pub mod tasks;
-
 use crate::models::config::GuildConfig;
 use crate::utils::errors::Error;
 use dashmap::DashMap;
@@ -16,18 +6,69 @@ use tracing::info;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 
-#[cfg(feature = "sqlite")]
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions",
+    feature = "api"
+))]
+pub mod cases;
+
+#[cfg(any(feature = "tasks", feature = "custom-clients", feature = "api"))]
+pub mod clients;
+#[cfg(feature = "api")]
+pub mod commands;
+pub mod configs;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions",
+    feature = "api"
+))]
+pub mod guilds;
+pub mod message_packs;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
+pub mod scoreboards;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions",
+    feature = "tasks"
+))]
+pub mod tasks;
+
+#[cfg(all(
+    feature = "sqlite",
+    any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions",
+        feature = "api"
+    )
+))]
 pub type Db = sqlx::Sqlite;
 #[cfg(feature = "sqlite")]
 pub type DbPool = sqlx::SqlitePool;
 #[cfg(feature = "sqlite")]
 pub type DbRow = sqlx::sqlite::SqliteRow;
 
-#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[cfg(all(
+    feature = "postgres",
+    any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions",
+        feature = "api"
+    )
+))]
 pub type Db = sqlx::Postgres;
-#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[cfg(feature = "postgres")]
 pub type DbPool = sqlx::PgPool;
-#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[cfg(feature = "postgres")]
 pub type DbRow = sqlx::postgres::PgRow;
 
 #[derive(Clone)]
@@ -65,7 +106,7 @@ impl Database {
         })
     }
 
-    #[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+    #[cfg(feature = "postgres")]
     pub async fn connect(url: String) -> Result<Self, Error> {
         use sqlx::postgres::PgPoolOptions;
 
@@ -105,6 +146,8 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
         )",
         "CREATE INDEX IF NOT EXISTS idx_cases_guild_member
             ON cases (guild_id, member_id, removed, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_cases_guild_created
+            ON cases (guild_id, removed, created_at DESC)",
         "CREATE TABLE IF NOT EXISTS tasks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             execute_at INTEGER NOT NULL,
@@ -125,13 +168,14 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             data TEXT NOT NULL
         )",
         "CREATE TABLE IF NOT EXISTS scoreboards (
-            path TEXT NOT NULL,
+            guild_id INTEGER NOT NULL,
+            period INTEGER NOT NULL,
             user_id INTEGER NOT NULL,
             score INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (path, user_id)
+            PRIMARY KEY (guild_id, period, user_id)
         )",
         "CREATE INDEX IF NOT EXISTS idx_scoreboards_rank
-            ON scoreboards (path, score DESC)",
+            ON scoreboards (guild_id, period, score DESC, user_id)",
         "CREATE TABLE IF NOT EXISTS command_sync (
             guild_id INTEGER PRIMARY KEY,
             bitfield TEXT NOT NULL
@@ -150,7 +194,7 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[cfg(feature = "postgres")]
 async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
     let statements = [
         "CREATE TABLE IF NOT EXISTS configs (
@@ -171,6 +215,8 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
         )",
         "CREATE INDEX IF NOT EXISTS idx_cases_guild_member
             ON cases (guild_id, member_id, removed, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_cases_guild_created
+            ON cases (guild_id, removed, created_at DESC)",
         "CREATE TABLE IF NOT EXISTS tasks (
             id BIGSERIAL PRIMARY KEY,
             execute_at BIGINT NOT NULL,
@@ -191,13 +237,14 @@ async fn init_schema(pool: &DbPool) -> Result<(), sqlx::Error> {
             data TEXT NOT NULL
         )",
         "CREATE TABLE IF NOT EXISTS scoreboards (
-            path TEXT NOT NULL,
+            guild_id BIGINT NOT NULL,
+            period SMALLINT NOT NULL,
             user_id BIGINT NOT NULL,
             score BIGINT NOT NULL DEFAULT 0,
-            PRIMARY KEY (path, user_id)
+            PRIMARY KEY (guild_id, period, user_id)
         )",
         "CREATE INDEX IF NOT EXISTS idx_scoreboards_rank
-            ON scoreboards (path, score DESC)",
+            ON scoreboards (guild_id, period, score DESC, user_id)",
         "CREATE TABLE IF NOT EXISTS command_sync (
             guild_id BIGINT PRIMARY KEY,
             bitfield TEXT NOT NULL

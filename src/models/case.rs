@@ -1,9 +1,18 @@
-use humantime::format_duration;
+use crate::all_macro;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value as JsonValue, json};
-use std::time::Duration as StdDuration;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
+
+all_macro!(
+    cfg(any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions"
+    ));
+    use crate::utils::duration::format_duration;
+    use serde_json::Value;
+    use serde_json::json;
+);
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Case {
@@ -61,18 +70,23 @@ impl From<CaseActionType> for u8 {
     }
 }
 
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
 impl Case {
-    pub fn to_template_data(&self) -> JsonValue {
+    pub fn to_template_data(&self) -> Value {
         json!({
             "index": self.index,
-            "guild_id": self.guild_id,
-            "member_id": self.member_id,
-            "moderator_id": self.moderator_id,
+            "guildId": self.guild_id,
+            "memberId": self.member_id,
+            "moderatorId": self.moderator_id,
             "action": format!("{:?}", self.action),
             "reason": self.reason,
-            "duration": self.duration.map(|d| format_duration(StdDuration::from_secs(d as u64)).to_string()),
-            "created_at": self.created_at,
-            "created_at_secs": self.created_at / 1000,
+            "duration": self.duration.map(|d| format_duration(d, self.created_at)),
+            "createdAt": self.created_at,
+            "createdAtSecs": self.created_at / 1000,
             "removed": self.removed,
         })
     }

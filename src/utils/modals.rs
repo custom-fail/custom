@@ -1,10 +1,11 @@
+use crate::utils::constants::MAX_REASON_LENGTH;
 use twilight_model::channel::message::Component;
 use twilight_model::channel::message::component::{Label, TextInput, TextInputStyle};
 use twilight_model::http::interaction::InteractionResponseData;
 
 pub enum RepetitiveTextInput {
     Duration(bool),
-    Reason,
+    Reason(bool),
     Member,
 }
 
@@ -44,17 +45,17 @@ impl ModalBuilder {
 
     pub fn add_repetitive_component(&self, input_type: RepetitiveTextInput) -> Self {
         match input_type {
-            RepetitiveTextInput::Reason => self.add_custom_component(
+            RepetitiveTextInput::Reason(required) => self.add_custom_component(
                 "Reason",
                 TextInput {
                     id: None,
                     custom_id: "reason".to_string(),
                     #[allow(deprecated)]
                     label: None,
-                    max_length: Some(512),
+                    max_length: Some(MAX_REASON_LENGTH as u16),
                     min_length: None,
                     placeholder: None,
-                    required: Some(false),
+                    required: Some(required),
                     style: TextInputStyle::Paragraph,
                     value: None,
                 },

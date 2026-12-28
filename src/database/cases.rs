@@ -1,16 +1,79 @@
-use crate::database::{Database, DbRow};
+use crate::all_macro;
+use crate::database::{Database, Db, DbRow};
 use crate::models::case::{Case, CaseActionType};
 use crate::utils::errors::Error;
-use crate::utils::messages::send_rendered_message;
-use sqlx::Row;
-use std::sync::Arc;
-use twilight_model::http::interaction::InteractionResponseData;
+use serde::Deserialize;
+use sqlx::{QueryBuilder, Row};
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
+use twilight_model::id::marker::{GuildMarker, UserMarker};
+
+all_macro!(
+    cfg(any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions"
+    ));
+    use crate::utils::messages::send_rendered_message;
+    use std::sync::Arc;
+    use twilight_model::http::interaction::InteractionResponseData;
+    use twilight_model::id::marker::ChannelMarker;
+);
 
 pub struct ActionCount {
     pub action: u8,
     pub count: usize,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct CaseFilter {
+    pub member_id: Option<Id<UserMarker>>,
+    pub moderator_id: Option<Id<UserMarker>>,
+    pub action: Option<u8>,
+    pub include_removed: bool,
+    pub search: Option<String>,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CaseSortOrder {
+    #[default]
+    Descending,
+    Ascending,
+}
+
+fn push_case_filters(qb: &mut QueryBuilder<Db>, guild_id: Id<GuildMarker>, filter: &CaseFilter) {
+    qb.push(" WHERE guild_id = ");
+    qb.push_bind(guild_id.get() as i64);
+
+    if !filter.include_removed {
+        qb.push(" AND removed = 0");
+    }
+
+    if let Some(member_id) = filter.member_id {
+        qb.push(" AND member_id = ");
+        qb.push_bind(member_id.get() as i64);
+    }
+
+    if let Some(moderator_id) = filter.moderator_id {
+        qb.push(" AND moderator_id = ");
+        qb.push_bind(moderator_id.get() as i64);
+    }
+
+    if let Some(action) = filter.action {
+        qb.push(" AND action = ");
+        qb.push_bind(action as i64);
+    }
+
+    if let Some(search) = &filter.search {
+        let escaped = search
+            .to_lowercase()
+            .replace('!', "!!")
+            .replace('%', "!%")
+            .replace('_', "!_");
+        qb.push(" AND LOWER(reason) LIKE ");
+        qb.push_bind(format!("%{escaped}%"));
+        qb.push(" ESCAPE '!'");
+    }
 }
 
 fn row_to_case(row: DbRow) -> Result<Case, sqlx::Error> {
@@ -37,6 +100,11 @@ fn row_to_case(row: DbRow) -> Result<Case, sqlx::Error> {
     })
 }
 
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
 impl Database {
     pub async fn create_case(
         &self,
@@ -131,109 +199,28 @@ impl Database {
 
         row.map(row_to_case).transpose().map_err(Error::from)
     }
+}
 
-    pub async fn list_cases(
-        &self,
-        guild_id: Id<GuildMarker>,
-        member_id: Id<UserMarker>,
-        action_type: Option<u8>,
-        page: u64,
-        limit: u64,
-    ) -> Result<Vec<Case>, Error> {
-        let offset = (page.saturating_sub(1) * limit) as i64;
-        let rows = if let Some(action) = action_type {
-            sqlx::query(
-                "SELECT guild_id, case_index, moderator_id, member_id, action, reason, removed, duration, created_at
-                 FROM cases
-                 WHERE guild_id = $1 AND member_id = $2 AND removed = 0 AND action = $3
-                 ORDER BY created_at DESC
-                 LIMIT $4 OFFSET $5",
-            )
-            .bind(guild_id.get() as i64)
-            .bind(member_id.get() as i64)
-            .bind(action as i64)
-            .bind(limit as i64)
-            .bind(offset)
-            .fetch_all(&self.pool)
-            .await?
-        } else {
-            sqlx::query(
-                "SELECT guild_id, case_index, moderator_id, member_id, action, reason, removed, duration, created_at
-                 FROM cases
-                 WHERE guild_id = $1 AND member_id = $2 AND removed = 0
-                 ORDER BY created_at DESC
-                 LIMIT $3 OFFSET $4",
-            )
-            .bind(guild_id.get() as i64)
-            .bind(member_id.get() as i64)
-            .bind(limit as i64)
-            .bind(offset)
-            .fetch_all(&self.pool)
-            .await?
-        };
-
-        rows.into_iter()
-            .map(row_to_case)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(Error::from)
-    }
-
-    pub async fn count_cases_by_action(
-        &self,
-        guild_id: Id<GuildMarker>,
-        member_id: Id<UserMarker>,
-        action_type: Option<u8>,
-    ) -> Result<Vec<ActionCount>, Error> {
-        let rows: Vec<(i64, i64)> = if let Some(action) = action_type {
-            sqlx::query_as(
-                "SELECT action, COUNT(*)
-                 FROM cases
-                 WHERE guild_id = $1 AND member_id = $2 AND removed = 0 AND action = $3
-                 GROUP BY action",
-            )
-            .bind(guild_id.get() as i64)
-            .bind(member_id.get() as i64)
-            .bind(action as i64)
-            .fetch_all(&self.pool)
-            .await?
-        } else {
-            sqlx::query_as(
-                "SELECT action, COUNT(*)
-                 FROM cases
-                 WHERE guild_id = $1 AND member_id = $2 AND removed = 0
-                 GROUP BY action",
-            )
-            .bind(guild_id.get() as i64)
-            .bind(member_id.get() as i64)
-            .fetch_all(&self.pool)
-            .await?
-        };
-
-        Ok(rows
-            .into_iter()
-            .map(|(action, count)| ActionCount {
-                action: action as u8,
-                count: count as usize,
-            })
-            .collect())
-    }
-
+impl Database {
     pub async fn update_case_reason(
         &self,
         guild_id: Id<GuildMarker>,
         case_index: i64,
         reason: String,
-    ) -> Result<(), Error> {
-        sqlx::query(
-            "UPDATE cases SET reason = $1 WHERE guild_id = $2 AND case_index = $3 AND removed = 0",
+    ) -> Result<Option<Case>, Error> {
+        let row = sqlx::query(
+            "UPDATE cases
+             SET reason = $1
+             WHERE guild_id = $2 AND case_index = $3 AND removed = 0
+             RETURNING guild_id, case_index, moderator_id, member_id, action, reason, removed, duration, created_at",
         )
         .bind(reason)
         .bind(guild_id.get() as i64)
         .bind(case_index)
-        .execute(&self.pool)
+        .fetch_optional(&self.pool)
         .await?;
 
-        Ok(())
+        row.map(row_to_case).transpose().map_err(Error::from)
     }
 
     pub async fn remove_case(
@@ -253,5 +240,58 @@ impl Database {
         .await?;
 
         row.map(row_to_case).transpose().map_err(Error::from)
+    }
+
+    pub async fn list_cases(
+        &self,
+        guild_id: Id<GuildMarker>,
+        filter: &CaseFilter,
+        sort: CaseSortOrder,
+        page: u64,
+        limit: u64,
+    ) -> Result<Vec<Case>, Error> {
+        let offset = page
+            .saturating_sub(1)
+            .saturating_mul(limit)
+            .min(i64::MAX as u64) as i64;
+        let mut qb: QueryBuilder<Db> = QueryBuilder::new(
+            "SELECT guild_id, case_index, moderator_id, member_id, action, reason, removed, duration, created_at FROM cases",
+        );
+        push_case_filters(&mut qb, guild_id, filter);
+        match sort {
+            CaseSortOrder::Descending => qb.push(" ORDER BY created_at DESC, case_index DESC"),
+            CaseSortOrder::Ascending => qb.push(" ORDER BY created_at ASC, case_index ASC"),
+        };
+        qb.push(" LIMIT ");
+        qb.push_bind(limit as i64);
+        qb.push(" OFFSET ");
+        qb.push_bind(offset);
+
+        let rows = qb.build().fetch_all(&self.pool).await?;
+
+        rows.into_iter()
+            .map(row_to_case)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(Error::from)
+    }
+
+    pub async fn count_cases_by_action(
+        &self,
+        guild_id: Id<GuildMarker>,
+        filter: &CaseFilter,
+    ) -> Result<Vec<ActionCount>, Error> {
+        let mut qb: QueryBuilder<Db> = QueryBuilder::new("SELECT action, COUNT(*) FROM cases");
+        push_case_filters(&mut qb, guild_id, filter);
+        qb.push(" GROUP BY action");
+
+        let rows: Vec<(i64, i64)> = qb.build_query_as().fetch_all(&self.pool).await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|(action, count)| ActionCount {
+                action: action as u8,
+                count: count as usize,
+            })
+            .collect())
     }
 }

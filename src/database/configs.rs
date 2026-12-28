@@ -31,6 +31,7 @@ impl Database {
         Ok(config)
     }
 
+    #[cfg(feature = "api")]
     pub async fn save_config(
         &self,
         guild_id: Id<GuildMarker>,

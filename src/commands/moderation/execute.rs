@@ -7,15 +7,15 @@ use crate::models::case::{Case, CaseActionType};
 use crate::models::config::GuildConfig;
 use crate::models::config::moderation::MuteMode;
 use crate::models::task::{Task, TaskAction};
+use crate::utils::constants::MAX_REASON_LENGTH;
 use crate::utils::constants::duration::{DAY, MINUTE};
+use crate::utils::duration::parse_duration;
 use crate::utils::errors::Error;
 use crate::utils::modals::{ModalBuilder, RepetitiveTextInput};
 use crate::utils::uppercase::FirstLetterToUpperCase;
 use crate::{extract, get_option, get_required_option};
-use chrono::Utc;
-use humantime::Duration;
+use jiff::SignedDuration;
 use message_template::Context as TemplateContext;
-use std::str::FromStr;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_http::error::ErrorType;
@@ -34,6 +34,11 @@ pub async fn run(
     discord_http: Arc<Client>,
     config: GuildConfig,
 ) -> ResponseData {
+    let moderation_config = config
+        .moderation
+        .as_ref()
+        .ok_or("This module is disabled")?;
+
     if let Some(target_user) = interaction.orginal.target_id() {
         if !context
             .permissions
@@ -49,8 +54,12 @@ pub async fn run(
             ));
         }
 
-        let response =
-            create_modal(interaction.command_text, target_user).to_interaction_response_data();
+        let response = create_modal(
+            interaction.command_text,
+            target_user,
+            moderation_config.require_reasons,
+        )
+        .to_interaction_response_data();
         return Ok((response, Some(InteractionResponseType::Modal)));
     }
 
@@ -63,8 +72,8 @@ pub async fn run(
 
         let allowed = if is_dash {
             let command_name = match interaction.command_text.as_str() {
-                "mute" => match config.moderation.as_ref().map(|m| &m.mute_mode) {
-                    Some(MuteMode::Timeout) => "timeout",
+                "mute" => match moderation_config.mute_mode {
+                    MuteMode::Timeout => "timeout",
                     _ => "mute",
                 },
                 other => other,
@@ -117,10 +126,20 @@ pub async fn run(
     )
     .cloned();
 
+    if let Some(reason) = &reason
+        && reason.chars().count() > MAX_REASON_LENGTH
+    {
+        return Err(Error::from(format!(
+            "Reason can't be longer than {MAX_REASON_LENGTH} characters"
+        )));
+    }
+
     let case_type = command_to_action_type(interaction.command_text.as_str(), &config)
         .ok_or("Cannot find any action type matching command name")?;
 
-    let moderation_config = &config.moderation.ok_or("This module is disabled")?;
+    if moderation_config.require_reasons && reason.as_deref().is_none_or(|r| r.trim().is_empty()) {
+        return Err(Error::from("Reason is required"));
+    }
 
     let mut target_member = get_target_member(&discord_http, guild_id, target_id)
         .await
@@ -141,9 +160,12 @@ pub async fn run(
 
     let duration = match duration {
         Some(duration) => {
-            let duration = Duration::from_str(duration.as_str())
-                .map_err(|_| "Invalid duration string (try 3m, 10s, 2d)")?;
-            let end_at = Utc::now().timestamp() + (duration.as_secs() as i64);
+            let duration = parse_duration(duration.as_str())
+                .ok_or("Invalid duration string (try 3m, 10s, 2d)")?;
+            let end_at = jiff::Timestamp::now()
+                .checked_add(duration)
+                .map_err(|_| "Invalid duration string (try 3m, 10s, 2d)")?
+                .as_second();
             Some((duration, end_at))
         }
         None => None,
@@ -202,13 +224,13 @@ pub async fn run(
 
     let case = Case {
         moderator_id: user_id,
-        created_at: Utc::now().timestamp_millis(),
+        created_at: jiff::Timestamp::now().as_millisecond(),
         guild_id,
         member_id: target_id,
         action: case_type,
         reason,
         removed: false,
-        duration: duration.map(|(d, _)| d.as_secs() as i64),
+        duration: duration.map(|(d, _)| d.as_secs()),
         index,
     };
 
@@ -272,9 +294,9 @@ pub async fn run(
         .err();
 
     let has_error = result_action.is_some() || result_case.is_some();
-    template_context.insert("has_error", has_error);
-    template_context.insert("action_status", format!("{result_action:?}"));
-    template_context.insert("case_status", format!("{result_case:?}"));
+    template_context.insert("hasError", has_error);
+    template_context.insert("actionStatus", format!("{result_action:?}"));
+    template_context.insert("caseStatus", format!("{result_case:?}"));
 
     let response = config
         .message_packs
@@ -285,9 +307,8 @@ pub async fn run(
 }
 
 /// Return true when the duration is correct
-fn verify_mute_duration(duration: Duration) -> bool {
-    let duration_millis = duration.as_millis() as usize;
-    duration_millis > MINUTE && duration_millis < DAY * 90
+fn verify_mute_duration(duration: SignedDuration) -> bool {
+    duration > MINUTE && duration < DAY * 90
 }
 
 fn command_to_action_type(command_name: &str, config: &GuildConfig) -> Option<CaseActionType> {
@@ -312,7 +333,11 @@ fn command_to_action_type(command_name: &str, config: &GuildConfig) -> Option<Ca
     Some(action_type)
 }
 
-fn create_modal(command_name: String, target_id: Id<GenericMarker>) -> ModalBuilder {
+fn create_modal(
+    command_name: String,
+    target_id: Id<GenericMarker>,
+    require_reasons: bool,
+) -> ModalBuilder {
     let modal = ModalBuilder::new(
         format!("a:{}:{target_id}", command_name),
         command_name.to_owned().first_to_uppercase(),
@@ -326,7 +351,7 @@ fn create_modal(command_name: String, target_id: Id<GenericMarker>) -> ModalBuil
         modal
     };
 
-    modal.add_repetitive_component(RepetitiveTextInput::Reason)
+    modal.add_repetitive_component(RepetitiveTextInput::Reason(require_reasons))
 }
 
 /// Fetch the guild member, but when the response status is 404 it return `Result::Ok(Option::None)`
@@ -375,7 +400,10 @@ async fn check_position(
     target_member: &Member,
     member: &PartialMember,
 ) -> Result<bool, Error> {
-    let guild = db.get_guild(guild_id).await?;
+    let guild = db
+        .get_guild(guild_id)
+        .await?
+        .ok_or("Guild not found in cache")?;
 
     let target_role_index = get_highest_role_pos(&guild.roles, &target_member.roles);
 

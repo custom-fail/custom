@@ -82,12 +82,21 @@ impl LoadOptions for InteractionContext {
                 self.command_text = component.command;
 
                 for modal_component in &data.components {
-                    if let ModalInteractionComponent::TextInput(input) = modal_component {
-                        let kind =
-                            ok_or_skip!(&component.inputs.get(input.custom_id.as_str()), Some);
-                        let value = convert_value_to_option(input.value.as_str(), kind)?;
-                        self.options.insert(input.custom_id.clone(), value);
-                    }
+                    let input = match modal_component {
+                        ModalInteractionComponent::TextInput(input) => input,
+                        ModalInteractionComponent::Label(label) => {
+                            if let ModalInteractionComponent::TextInput(input) = &*label.component {
+                                input
+                            } else {
+                                continue;
+                            }
+                        }
+                        _ => continue,
+                    };
+
+                    let kind = ok_or_skip!(&component.inputs.get(input.custom_id.as_str()), Some);
+                    let value = convert_value_to_option(input.value.as_str(), kind)?;
+                    self.options.insert(input.custom_id.clone(), value);
                 }
 
                 set_options_from_custom_id(&mut self.options, custom_id, component.options)?;

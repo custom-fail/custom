@@ -30,6 +30,14 @@ const TOP_DAY_ALL_COMMAND: u32 = 14;
 const TOP_WEEK_ME_COMMAND: u32 = 15;
 const TOP_WEEK_ALL_COMMAND: u32 = 16;
 
+const REQUIRE_REASONS: u32 = 17;
+
+const MODERATION_ACTIONS_MASK: u32 = (1 << TIMEOUT_COMMAND)
+    | (1 << MUTE_COMMAND)
+    | (1 << WARN_COMMAND)
+    | (1 << KICK_COMMAND)
+    | (1 << BAN_COMMAND);
+
 pub fn get_enabled_bitfield(config: &GuildConfig) -> u32 {
     let mut value = 0;
 
@@ -69,6 +77,10 @@ pub fn get_enabled_bitfield(config: &GuildConfig) -> u32 {
         }
 
         if_enabled!(config, clear, value, CLEAR_COMMAND);
+
+        if moderation.require_reasons && (value & MODERATION_ACTIONS_MASK) != 0 {
+            value |= 1 << REQUIRE_REASONS;
+        }
     }
 
     if_enabled!(config, case_last, value, CASE_LAST_COMMAND);

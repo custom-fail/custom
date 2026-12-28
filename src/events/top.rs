@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
-use twilight_model::channel::Message;
 use crate::context::Context;
+use crate::database::scoreboards::ScoreboardPeriod;
+use twilight_model::channel::Message;
 
 pub async fn run(
     message: Message,
@@ -16,19 +17,18 @@ pub async fn run(
     let top_config = config.top.ok_or(())?;
     let author_id = message.author.id;
 
-    if top_config.week {
-        context.db
-            .increase(format!("top_week.{guild_id}"), author_id, 1)
-            .await
-            .map_err(|_| ())?;
-    }
+    let periods: &[ScoreboardPeriod] = match (top_config.day, top_config.week) {
+        (true, true) => &[ScoreboardPeriod::Day, ScoreboardPeriod::Week],
+        (true, false) => &[ScoreboardPeriod::Day],
+        (false, true) => &[ScoreboardPeriod::Week],
+        (false, false) => &[],
+    };
 
-    if top_config.day {
-        context.db
-            .increase(format!("top_day.{guild_id}"), author_id, 1)
-            .await
-            .map_err(|_| ())?;
-    }
+    context
+        .db
+        .increase_scores(guild_id, periods, author_id, 1)
+        .await
+        .map_err(|_| ())?;
 
     Ok(())
 }

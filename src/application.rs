@@ -17,6 +17,7 @@ pub struct Component {
     pub options: ConvertableOptionsList,
     pub values: ConvertableOptionsList,
     pub command: String,
+    #[allow(dead_code)]
     pub id: String,
 }
 
@@ -25,6 +26,7 @@ pub struct Modal {
     pub options: ConvertableOptionsList,
     pub inputs: ConvertableOptionsHashMap,
     pub command: String,
+    #[allow(dead_code)]
     pub id: String,
 }
 
