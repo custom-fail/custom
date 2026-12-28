@@ -25,6 +25,7 @@ use twilight_model::http::interaction::InteractionResponseType;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GenericMarker, GuildMarker, RoleMarker, UserMarker};
 use twilight_model::util::datetime::Timestamp;
+use crate::utils::constants::MAX_REASON_LENGTH;
 
 pub async fn run(
     interaction: InteractionContext,
@@ -65,6 +66,10 @@ pub async fn run(
         CommandOptionValue::String
     )
     .cloned();
+
+    if let Some(reason) = &reason && reason.chars().count() > MAX_REASON_LENGTH {
+        return Err(Error::from(format!("Reason can't be longer than {MAX_REASON_LENGTH}")));
+    }
 
     let case_type = command_to_action_type(interaction.command_text.as_str(), &config)
         .ok_or("Cannot find any action type matching command name")?;
