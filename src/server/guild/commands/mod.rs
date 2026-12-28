@@ -63,6 +63,17 @@ macro_rules! options {
             ..default_option()
         }
     };
+
+    ($name: expr, $description: expr, $kind: expr, $required: expr, $max_length: expr) => {
+        CommandOption {
+            name: $name.to_string(),
+            kind: $kind,
+            required: Some($required),
+            description: $description.to_string(),
+            max_length: Some($max_length as u16),
+            ..default_option()
+        }
+    };
 }
 pub(self) use options;
 

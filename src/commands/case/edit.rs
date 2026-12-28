@@ -31,7 +31,7 @@ pub async fn run(
     )
     .to_owned();
 
-    if reason.len() > MAX_REASON_LENGTH {
+    if reason.chars().count() > MAX_REASON_LENGTH {
         return Err(Error::from("Reason is too long"));
     }
 

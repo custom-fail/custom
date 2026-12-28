@@ -51,7 +51,7 @@ async fn handle(
         return err!(Rejection::BadRequest("reason cannot be empty".to_string()));
     }
 
-    if body.reason.len() > MAX_REASON_LENGTH {
+    if body.reason.chars().count() > MAX_REASON_LENGTH {
         return err!(Rejection::BadRequest(format!(
             "reason must be at most {MAX_REASON_LENGTH} characters"
         )));

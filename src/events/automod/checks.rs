@@ -26,7 +26,7 @@ impl Check {
     fn text_lines(config: &TextLines, message_content: &String) -> bool {
         let enters = message_content.lines().count();
         let line_len = if let Some(len) = config.line_len { len as usize } else { 120 };
-        let split = message_content.len() / line_len;
+        let split = message_content.chars().count() / line_len;
         let lines = enters + split;
 
         (if let Some(min) = config.min {
@@ -38,7 +38,7 @@ impl Check {
 
     fn caps_lock(config: &CapsLock, message_content: &String) -> bool {
         let uppercase = message_content.chars().filter(|c| c.is_uppercase()).count();
-        let uppercase_part = uppercase * 100 / message_content.len();
+        let uppercase_part = uppercase * 100 / message_content.chars().count();
 
         (if let Some(min) = config.min {
             uppercase_part > (min as usize)

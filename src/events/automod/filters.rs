@@ -6,7 +6,7 @@ impl Filter {
     pub fn is_matching(&self, message: &Message) -> bool {
         match &self {
             Filter::MessageType(kind) => &message.kind == kind,
-            Filter::MessageLength(data) => data.is_matching(message.content.len() as u16),
+            Filter::MessageLength(data) => data.is_matching(message.content.chars().count() as u16),
             Filter::Attachments(data) => data.is_matching(message.attachments.len() as u8),
             Filter::AuthorIsBot => message.author.bot,
             Filter::AuthorIsWebhook => message.webhook_id.is_some(),
