@@ -1,4 +1,9 @@
-use crate::permissions::PermissionsCache;
+#[cfg(any(
+    feature = "gateway",
+    feature = "custom-clients",
+    feature = "http-interactions"
+))]
+use crate::commands::permissions::PermissionsCache;
 use crate::{all_macro, application::Application, database::Database, env_unwrap};
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
@@ -12,6 +17,11 @@ all_macro!(
 pub struct Context {
     pub application: Application,
     pub db: Database,
+    #[cfg(any(
+        feature = "gateway",
+        feature = "custom-clients",
+        feature = "http-interactions"
+    ))]
     pub permissions: PermissionsCache,
     #[cfg(feature = "gateway")]
     pub scam_domains: ScamLinks,
@@ -37,10 +47,20 @@ impl Context {
         let bucket: Bucket = Default::default();
 
         let application = Application::new();
+        #[cfg(any(
+            feature = "gateway",
+            feature = "custom-clients",
+            feature = "http-interactions"
+        ))]
         let permissions = PermissionsCache::new();
 
         Self {
             db,
+            #[cfg(any(
+                feature = "gateway",
+                feature = "custom-clients",
+                feature = "http-interactions"
+            ))]
             permissions,
             #[cfg(feature = "gateway")]
             scam_domains,

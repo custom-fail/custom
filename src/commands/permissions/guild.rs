@@ -116,15 +116,14 @@ impl GuildPermissions {
         }
 
         let application_overrides = self.application_permissions.as_deref();
-        let command_overrides = self
-            .command_permissions
-            .get(&command.id)
-            .map(Vec::as_slice);
+        let command_overrides = self.command_permissions.get(&command.id).map(Vec::as_slice);
 
         if let Some(channel_id) = channel_id {
             let all_channels = all_channels_id(self.guild_id);
             let channel_allowed = command_overrides
-                .and_then(|overrides| evaluate_channel_overrides(overrides, channel_id, all_channels))
+                .and_then(|overrides| {
+                    evaluate_channel_overrides(overrides, channel_id, all_channels)
+                })
                 .or_else(|| {
                     application_overrides.and_then(|overrides| {
                         evaluate_channel_overrides(overrides, channel_id, all_channels)

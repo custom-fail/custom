@@ -318,16 +318,23 @@ impl GuildsEditing {
             .unwrap_or_else(|| context.application_id);
 
         let commands = get_guild_commands_list(&config);
-        let response = guild_discord_http
-            .interaction(application_id)
-            .set_guild_commands(guild_id, &commands)
-            .await
-            .inspect_err(|error| {
-                error!(name: "error setting guild commands", ?error, %guild_id, %application_id)
-            })
-            .ok()?;
+        let set_commands = async {
+            guild_discord_http
+                .interaction(application_id)
+                .set_guild_commands(guild_id, &commands)
+                .await
+                .inspect_err(|error| {
+                    error!(name: "error setting guild commands", ?error, %guild_id, %application_id)
+                })
+                .ok()
+        };
 
-        match response.models().await {
+        #[cfg(any(
+            feature = "gateway",
+            feature = "custom-clients",
+            feature = "http-interactions"
+        ))]
+        match set_commands.await?.models().await {
             Ok(registered) => {
                 context
                     .permissions
@@ -337,6 +344,13 @@ impl GuildsEditing {
                 context.permissions.invalidate(application_id, guild_id);
             }
         }
+
+        #[cfg(not(any(
+            feature = "gateway",
+            feature = "custom-clients",
+            feature = "http-interactions"
+        )))]
+        set_commands.await?;
 
         Some(config)
     }

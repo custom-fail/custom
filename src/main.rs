@@ -23,7 +23,6 @@ mod commands;
 mod database;
 mod message_packs;
 mod models;
-mod permissions;
 mod server;
 #[cfg(feature = "tasks")]
 mod tasks;

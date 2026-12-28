@@ -1,6 +1,4 @@
-use twilight_model::application::command::permissions::{
-    CommandPermission, CommandPermissionType,
-};
+use twilight_model::application::command::permissions::{CommandPermission, CommandPermissionType};
 use twilight_model::application::interaction::Interaction;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, GuildMarker, RoleMarker, UserMarker};

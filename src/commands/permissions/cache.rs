@@ -1,11 +1,16 @@
-use super::guild::{GuildPermissions, build_commands_map};
+use super::guild::GuildPermissions;
+#[cfg(feature = "api")]
+use super::guild::build_commands_map;
 use crate::utils::errors::Error;
 use dashmap::DashMap;
 use std::sync::Arc;
 use twilight_http::Client;
 use twilight_http::error::ErrorType;
+#[cfg(feature = "api")]
+use twilight_model::application::command::Command;
+use twilight_model::application::command::CommandType;
+#[cfg(any(feature = "gateway", feature = "custom-clients"))]
 use twilight_model::application::command::permissions::GuildCommandPermissions;
-use twilight_model::application::command::{Command, CommandType};
 use twilight_model::application::interaction::Interaction;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
@@ -98,6 +103,7 @@ impl PermissionsCache {
     }
 
     /// Updates cached permission overrides from `Event::CommandPermissionsUpdate`.
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub fn replace_command_permissions(&self, updated: GuildCommandPermissions) {
         let key = (updated.application_id, updated.guild_id);
         if let Some(mut entry) = self.cache.get_mut(&key) {
@@ -120,6 +126,7 @@ impl PermissionsCache {
     }
 
     /// Updates the cached command list after commands are synced on a guild.
+    #[cfg(feature = "api")]
     pub fn set_guild_commands(
         &self,
         application_id: Id<ApplicationMarker>,
@@ -133,10 +140,12 @@ impl PermissionsCache {
         }
     }
 
+    #[cfg(feature = "api")]
     pub fn invalidate(&self, application_id: Id<ApplicationMarker>, guild_id: Id<GuildMarker>) {
         self.cache.remove(&(application_id, guild_id));
     }
 
+    #[cfg(any(feature = "gateway", feature = "custom-clients"))]
     pub fn invalidate_guild(&self, guild_id: Id<GuildMarker>) {
         self.cache
             .retain(|(_, cached_guild_id), _| *cached_guild_id != guild_id);
